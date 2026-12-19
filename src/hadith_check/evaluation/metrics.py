@@ -1,0 +1,133 @@
+"""Evaluation metrics, reported overall, by match type and by language.
+
+Units: an *item* is one input message; it may produce several *segments*. Ranked lists
+and gold labels are compared at cluster level (identical matn across collections), so
+retrieving Muslim's copy of a hadith whose gold label is Bukhari counts as correct.
+
+- Recall@k: share of an item's gold clusters found in the top k (merged over segments).
+- MRR: reciprocal rank of the first gold cluster (positives only).
+- FOUND precision: share of FOUND segments whose match is a gold cluster (all items).
+- Coverage: share of positive items with at least one FOUND segment.
+- CLOSEST rate: share of positive items with no FOUND but at least one CLOSEST.
+- NOT_FOUND accuracy: share of negative items whose segments are all NOT_FOUND.
+- Latency p50/p95 per item, in milliseconds.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+import numpy as np
+
+__all__ = ["ItemOutcome", "SegmentOutcome", "summarize", "summarize_groups"]
+
+KS = (1, 5, 10)
+
+
+@dataclass(slots=True)
+class SegmentOutcome:
+    status: str  # FOUND / CLOSEST / NOT_FOUND
+    ranked_clusters: list[int]  # best first
+    decided_clusters: list[int]  # FOUND: [match]; CLOSEST: shown candidates
+
+
+@dataclass(slots=True)
+class ItemOutcome:
+    item_id: str
+    match_type: str
+    lang: str
+    negative: bool
+    gold_clusters: set[int]
+    segments: list[SegmentOutcome] = field(default_factory=list)
+    latency_ms: float = 0.0
+
+    def merged_ranking(self) -> list[int]:
+        """Round-robin merge of the segments' rankings, without duplicates."""
+        out: list[int] = []
+        seen: set[int] = set()
+        depth = max((len(s.ranked_clusters) for s in self.segments), default=0)
+        for i in range(depth):
+            for s in self.segments:
+                if i < len(s.ranked_clusters) and s.ranked_clusters[i] not in seen:
+                    seen.add(s.ranked_clusters[i])
+                    out.append(s.ranked_clusters[i])
+        return out
+
+
+def _recall_at(o: ItemOutcome, k: int) -> float:
+    if not o.gold_clusters:
+        return 0.0
+    if len(o.segments) <= 1:
+        top = set(o.segments[0].ranked_clusters[:k]) if o.segments else set()
+    else:
+        top = {c for s in o.segments for c in s.ranked_clusters[:k]}
+    return len(top & o.gold_clusters) / len(o.gold_clusters)
+
+
+def _rr(o: ItemOutcome) -> float:
+    for rank, c in enumerate(o.merged_ranking(), start=1):
+        if c in o.gold_clusters:
+            return 1.0 / rank
+    return 0.0
+
+
+def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
+    pos = [o for o in outcomes if not o.negative]
+    neg = [o for o in outcomes if o.negative]
+    found = [
+        (s.decided_clusters[0] in o.gold_clusters)
+        for o in outcomes
+        for s in o.segments
+        if s.status == "FOUND" and s.decided_clusters
+    ]
+    lat = np.array([o.latency_ms for o in outcomes]) if outcomes else np.array([0.0])
+
+    def mean(xs: list[float]) -> float | None:
+        return float(np.mean(xs)) if xs else None
+
+    def any_status(o: ItemOutcome, st: str) -> bool:
+        return any(s.status == st for s in o.segments)
+
+    res: dict[str, float | int | None] = {
+        "items": len(outcomes),
+        "positives": len(pos),
+        "negatives": len(neg),
+    }
+    for k in KS:
+        res[f"recall@{k}"] = mean([_recall_at(o, k) for o in pos])
+    res["mrr"] = mean([_rr(o) for o in pos])
+    res["found_segments"] = len(found)
+    res["found_precision"] = mean([float(x) for x in found])
+    res["coverage"] = mean([float(any_status(o, "FOUND")) for o in pos])
+    res["closest_rate"] = mean(
+        [float(not any_status(o, "FOUND") and any_status(o, "CLOSEST")) for o in pos]
+    )
+    res["closest_has_gold"] = mean(
+        [
+            float(any(c in o.gold_clusters for s in o.segments for c in s.decided_clusters))
+            for o in pos
+            if not any_status(o, "FOUND") and any_status(o, "CLOSEST")
+        ]
+    )
+    res["not_found_accuracy"] = mean(
+        [float(all(s.status == "NOT_FOUND" for s in o.segments)) for o in neg]
+    )
+    res["false_found_on_negatives"] = mean([float(any_status(o, "FOUND")) for o in neg])
+    res["latency_p50_ms"] = float(np.percentile(lat, 50))
+    res["latency_p95_ms"] = float(np.percentile(lat, 95))
+    return res
+
+
+def summarize_groups(
+    outcomes: list[ItemOutcome],
+) -> dict[str, dict[str, dict[str, float | int | None]]]:
+    by_type: dict[str, list[ItemOutcome]] = defaultdict(list)
+    by_lang: dict[str, list[ItemOutcome]] = defaultdict(list)
+    for o in outcomes:
+        by_type[o.match_type].append(o)
+        by_lang[o.lang].append(o)
+    return {
+        "match_type": {k: summarize(v) for k, v in sorted(by_type.items())},
+        "lang": {k: summarize(v) for k, v in sorted(by_lang.items())},
+    }

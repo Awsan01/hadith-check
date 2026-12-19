@@ -1,0 +1,121 @@
+import random
+from pathlib import Path
+
+import pytest
+
+from hadith_check.evaluation.calibrate import SegmentFeatures, calibrate
+from hadith_check.evaluation.datasets import EvalItem, MatchType, read_jsonl, write_jsonl
+from hadith_check.evaluation.generate import GenConfig, split_of
+from hadith_check.evaluation.metrics import ItemOutcome, SegmentOutcome, summarize, summarize_groups
+from hadith_check.evaluation.noise import drop_words, strip_diacritics, swap_words, truncate, typos
+
+
+def test_noise_is_seeded_and_bounded() -> None:
+    t = "قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى"
+    a = typos(drop_words(t, random.Random(1), 0.2), random.Random(2), 0.1)
+    b = typos(drop_words(t, random.Random(1), 0.2), random.Random(2), 0.1)
+    assert a == b
+    assert strip_diacritics("إِنَّمَا") == "إنما"
+    tr = truncate(t, random.Random(3), 0.4, 0.6)
+    assert tr in t
+    assert 4 <= len(tr.split()) <= len(t.split())
+    assert sorted(swap_words(t, random.Random(4), 3).split()) == sorted(t.split())
+    assert drop_words("a b c", random.Random(5), 1.0) == "a b c"  # never below 3 words
+
+
+def test_dataset_roundtrip(tmp_path: Path) -> None:
+    items = [
+        EvalItem("x1", "ar", MatchType.EXACT, ["hadith-api:bukhari:1"], "نص", notes="n"),
+        EvalItem("x2", "en", MatchType.NOT_HADITH, [], "hello there"),
+    ]
+    p = tmp_path / "d.jsonl"
+    assert write_jsonl(p, items) == 2
+    back = read_jsonl(p)
+    assert back == items
+    assert back[1].is_negative
+    assert not back[0].is_negative
+
+
+def test_committed_datasets_are_valid() -> None:
+    root = Path(__file__).resolve().parents[2] / "eval" / "datasets"
+    for name in ("synthetic_dev.jsonl", "synthetic_test.jsonl", "not_hadith.jsonl"):
+        items = read_jsonl(root / name)
+        assert items
+        for it in items:
+            assert it.input_text
+            assert bool(it.gold_hadith_ids) != it.is_negative
+            # Queries are never built from HadeethEnc texts (its terms forbid edits).
+            assert not any(k.startswith("hadeethenc:") for k in it.gold_hadith_ids)
+
+
+def test_split_is_deterministic() -> None:
+    cfg = GenConfig()
+    assert split_of("hadith-api:bukhari:1", cfg) == split_of("hadith-api:bukhari:1", cfg)
+    splits = {split_of(f"k{i}", cfg) for i in range(500)}
+    assert splits == {"dev", "test", "heldout"}
+
+
+def _o(
+    gold: set[int],
+    segs: list[tuple[str, list[int], list[int]]],
+    neg: bool = False,
+    mt: str = "exact",
+    lang: str = "ar",
+    ms: float = 10.0,
+) -> ItemOutcome:
+    return ItemOutcome("i", mt, lang, neg, gold, [SegmentOutcome(s, r, d) for s, r, d in segs], ms)
+
+
+def test_summarize_metrics() -> None:
+    outs = [
+        _o({1}, [("FOUND", [1, 2, 3], [1])]),  # hit@1, correct FOUND
+        _o({5}, [("FOUND", [2, 5], [2])]),  # hit@5 at rank 2, wrong FOUND
+        _o({7}, [("CLOSEST", [8, 9, 7], [8, 9, 7])], ms=30.0),  # CLOSEST with gold
+        _o(set(), [("NOT_FOUND", [4], [])], neg=True, mt="not_hadith"),
+        _o(set(), [("FOUND", [4], [4])], neg=True, mt="not_in_corpus"),
+    ]
+    s = summarize(outs)
+    assert s["positives"] == 3
+    assert s["negatives"] == 2
+    assert s["recall@1"] == pytest.approx(1 / 3)
+    assert s["recall@5"] == pytest.approx(1.0)
+    assert s["mrr"] == pytest.approx((1 + 1 / 2 + 1 / 3) / 3)
+    assert s["found_segments"] == 3
+    assert s["found_precision"] == pytest.approx(1 / 3)
+    assert s["coverage"] == pytest.approx(2 / 3)
+    assert s["closest_rate"] == pytest.approx(1 / 3)
+    assert s["closest_has_gold"] == pytest.approx(1.0)
+    assert s["not_found_accuracy"] == pytest.approx(0.5)
+    assert s["false_found_on_negatives"] == pytest.approx(0.5)
+    groups = summarize_groups(outs)
+    assert set(groups["match_type"]) == {"exact", "not_hadith", "not_in_corpus"}
+
+
+def test_merged_recall_counts_each_gold() -> None:
+    o = _o({1, 2}, [("FOUND", [1], [1]), ("NOT_FOUND", [9], [])], mt="merged")
+    assert summarize([o])["recall@1"] == pytest.approx(0.5)
+    assert o.merged_ranking() == [1, 9]
+
+
+def test_calibrate_meets_target_precision() -> None:
+    rng = random.Random(0)
+    feats = []
+    for _ in range(300):  # clear positives: high lexical or high dense, correct
+        feats.append(SegmentFeatures(rng.uniform(0.85, 1), rng.uniform(0.8, 1), 0.1, True, False))
+    for _ in range(100):  # ambiguous positives: mid scores, half wrong
+        feats.append(
+            SegmentFeatures(
+                rng.uniform(0.4, 0.7), rng.uniform(0.6, 0.8), 0.01, rng.random() < 0.5, False
+            )
+        )
+    for _ in range(100):  # negatives
+        feats.append(
+            SegmentFeatures(rng.uniform(0.0, 0.5), rng.uniform(0.3, 0.7), 0.02, False, True)
+        )
+    th, stats = calibrate(feats, target=0.97)
+    assert stats["dev_found_precision"] >= 0.97
+    assert stats["dev_found_correct"] >= 290
+    assert th.closest_dense <= th.found_dense
+    neg_dense = sorted(f.dense for f in feats if f.negative)
+    kept = sum(d < th.closest_dense for d in neg_dense) / len(neg_dense)
+    assert kept >= 0.9
