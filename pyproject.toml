@@ -10,6 +10,7 @@ authors = [{ name = "Awsan A. H. Khaled" }]
 dependencies = [
     "aiogram>=3.15",
     "alembic>=1.14",
+    "arq>=0.26",
     "fastapi>=0.115",
     "httpx>=0.28",
     "huggingface-hub>=0.26",
@@ -17,10 +18,12 @@ dependencies = [
     "opencv-python-headless>=4.10",
     "pgvector>=0.3",
     "pillow>=11.0",
+    "prometheus-client>=0.21",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
     "pytesseract>=0.3.13",
     "python-multipart>=0.0.18",
+    "redis>=5.2",
     "sqlalchemy>=2.0",
     "torch>=2.5",
     "transformers>=4.46",
@@ -84,6 +87,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers --cov=hadith_check --cov-report=term-missing"
 markers = ["db: needs PostgreSQL (DATABASE_URL)"]
 asyncio_mode = "auto"
+filterwarnings = ["ignore:Call to deprecated close:DeprecationWarning:arq"]
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
