@@ -16,6 +16,7 @@ import numpy as np
 import pytesseract
 
 from hadith_check.core.text import is_arabic
+from hadith_check.errors import CheckTimeoutError
 from hadith_check.ocr.preprocess import preprocess
 
 __all__ = ["OcrEngine", "OcrResult", "OcrTimeoutError", "TesseractEngine"]
@@ -26,7 +27,7 @@ _WS = re.compile(r"[ \t]+")
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 
-class OcrTimeoutError(TimeoutError):
+class OcrTimeoutError(CheckTimeoutError):
     pass
 
 

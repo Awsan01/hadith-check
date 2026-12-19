@@ -75,10 +75,11 @@ class CheckService:
         Raises ``hadith_check.ocr.image.ImageError`` for rejected images and
         ``hadith_check.ocr.engine.OcrTimeoutError`` when OCR takes too long.
         """
+        t0 = time.perf_counter()
+        image = decode_image(data)  # validate before anything else
         if self.ocr is None:
             raise RuntimeError("no OCR engine configured")
-        t0 = time.perf_counter()
-        result = self.ocr.recognize(decode_image(data))
+        result = self.ocr.recognize(image)
         ocr = OcrOut(
             text=result.text[:MAX_TEXT_CHARS],
             confidence=round(result.confidence, 1),

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from hadith_check.api.app import create_app
+from hadith_check.api.backends import LocalBackend
 from hadith_check.config import Settings
 from hadith_check.core.decision import Thresholds
 from hadith_check.ocr.engine import OcrResult
@@ -90,7 +91,7 @@ def test_not_found(service: CheckService) -> None:
 
 
 def test_api_end_to_end(service: CheckService) -> None:
-    app = create_app(Settings(), backend_factory=lambda s: service)
+    app = create_app(Settings(), backend_factory=lambda s: LocalBackend(service, s))
     with TestClient(app) as c:
         assert c.get("/readyz").status_code == 200
         r = c.post(

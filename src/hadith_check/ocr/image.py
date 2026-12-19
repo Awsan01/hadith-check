@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from hadith_check.errors import ImageRejectedError
 from hadith_check.schemas import MAX_IMAGE_BYTES
 
 __all__ = ["MAX_IMAGE_BYTES", "MAX_PIXELS", "ImageError", "decode_image", "sniff_format"]
@@ -15,12 +16,8 @@ __all__ = ["MAX_IMAGE_BYTES", "MAX_PIXELS", "ImageError", "decode_image", "sniff
 MAX_PIXELS = 40_000_000  # guards against decompression bombs
 
 
-class ImageError(ValueError):
-    """Rejected image; ``code`` is one of too_large, unsupported, unreadable."""
-
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+# Kept as the OCR-side name; the shared type lives in hadith_check.errors.
+ImageError = ImageRejectedError
 
 
 def sniff_format(data: bytes) -> str | None:

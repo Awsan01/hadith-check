@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     api_url: str = "http://api:8000"  # how the bot reaches the API
     api_token: SecretStr | None = None  # optional shared secret between bot and API
     api_concurrency: int = 2  # parallel checks; more only oversubscribes the CPU
+    # "local": the API runs checks itself (development, tests). "queue": the API hands
+    # checks to the arq worker through Redis (production).
+    backend: str = "local"
+    redis_url: str = "redis://redis:6379/0"
+    heartbeat_url: str = ""  # optional uptime monitor ping (e.g. healthchecks.io)
+    heartbeat_interval_seconds: int = 300
     model_threads: int | None = None
 
     # --- Telegram bot ---
@@ -37,6 +43,8 @@ class Settings(BaseSettings):
     telegram_bot_username: str = "hadithcheck"
     bot_mode: str = "polling"  # "webhook" only when DOMAIN is set
     domain: str = ""
+    webhook_secret: SecretStr | None = None  # checked on every webhook update
+    webhook_port: int = 8080
 
     # --- Limits ---
     rate_limit_per_hour: int = 20
