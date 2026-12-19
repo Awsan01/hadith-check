@@ -1,0 +1,108 @@
+{
+ "bukhari": {
+  "name": "Sahih al Bukhari",
+  "collection": [
+   {
+    "name": "ara-bukhari",
+    "book": "bukhari",
+    "author": "Unknown",
+    "language": "Arabic",
+    "has_sections": true,
+    "direction": "rtl",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-bukhari.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-bukhari.min.json"
+   },
+   {
+    "name": "ara-bukhari1",
+    "book": "bukhari",
+    "author": "Unknown",
+    "language": "Arabic",
+    "has_sections": true,
+    "direction": "rtl",
+    "source": "",
+    "comments": "Diacritics removed for easier searching",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-bukhari1.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-bukhari1.min.json"
+   },
+   {
+    "name": "eng-bukhari",
+    "book": "bukhari",
+    "author": "Muhsin Khan",
+    "language": "English",
+    "has_sections": true,
+    "direction": "ltr",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-bukhari.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-bukhari.min.json"
+   },
+   {
+    "name": "tur-bukhari",
+    "book": "bukhari",
+    "author": "Unknown",
+    "language": "Turkish",
+    "has_sections": true,
+    "direction": "ltr",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/tur-bukhari.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/tur-bukhari.min.json"
+   }
+  ]
+ },
+ "abudawud": {
+  "name": "Sunan Abu Dawud",
+  "collection": [
+   {
+    "name": "ara-abudawud",
+    "book": "abudawud",
+    "author": "Unknown",
+    "language": "Arabic",
+    "has_sections": true,
+    "direction": "rtl",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-abudawud.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-abudawud.min.json"
+   },
+   {
+    "name": "ara-abudawud1",
+    "book": "abudawud",
+    "author": "Unknown",
+    "language": "Arabic",
+    "has_sections": true,
+    "direction": "rtl",
+    "source": "",
+    "comments": "Diacritics removed for easier searching",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-abudawud1.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-abudawud1.min.json"
+   },
+   {
+    "name": "eng-abudawud",
+    "book": "abudawud",
+    "author": "Unknown",
+    "language": "English",
+    "has_sections": true,
+    "direction": "ltr",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-abudawud.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-abudawud.min.json"
+   },
+   {
+    "name": "tur-abudawud",
+    "book": "abudawud",
+    "author": "Unknown",
+    "language": "Turkish",
+    "has_sections": true,
+    "direction": "ltr",
+    "source": "",
+    "comments": "",
+    "link": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/tur-abudawud.json",
+    "linkmin": "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/tur-abudawud.min.json"
+   }
+  ]
+ }
+}
