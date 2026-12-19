@@ -6,6 +6,7 @@ URL, upstream id, retrieval date) so that each record can be traced on its own.
 
 from __future__ import annotations
 
+from pgvector.sqlalchemy import SPARSEVEC, VECTOR
 from sqlalchemy import (
     BigInteger,
     Column,
@@ -19,7 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-__all__ = ["collections", "grades", "hadith_texts", "hadiths", "metadata"]
+__all__ = ["collections", "grades", "hadith_texts", "hadiths", "metadata", "text_chunks"]
 
 metadata = MetaData()
 
@@ -100,3 +101,32 @@ grades = Table(
     UniqueConstraint("hadith_id", "grader", "grade", "edition", name="uq_grades"),
 )
 Index("ix_grades_hadith_id", grades.c.hadith_id)
+
+text_chunks = Table(
+    "text_chunks",
+    metadata,
+    Column("id", BigInteger, primary_key=True),
+    Column(
+        "text_id", BigInteger, ForeignKey("hadith_texts.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("chunk_no", Integer, nullable=False),
+    Column("model", Text, nullable=False),  # e.g. "BAAI/bge-m3@5617a9f6"
+    Column("dense", VECTOR(1024), nullable=False),
+    Column("sparse", SPARSEVEC(250002), nullable=False),
+    UniqueConstraint("text_id", "chunk_no", "model", name="uq_text_chunks"),
+)
+Index("ix_text_chunks_text_id", text_chunks.c.text_id)
+Index(
+    "ix_text_chunks_dense_hnsw",
+    text_chunks.c.dense,
+    postgresql_using="hnsw",
+    postgresql_with={"m": 16, "ef_construction": 64},
+    postgresql_ops={"dense": "vector_cosine_ops"},
+)
+Index(
+    "ix_text_chunks_sparse_hnsw",
+    text_chunks.c.sparse,
+    postgresql_using="hnsw",
+    postgresql_with={"m": 16, "ef_construction": 64},
+    postgresql_ops={"sparse": "sparsevec_ip_ops"},
+)

@@ -1,5 +1,6 @@
 .PHONY: install lint format typecheck test test-db coverage-core check precommit \
-        migrate download ingest check-updates
+        migrate download ingest check-updates index index-encode index-import \
+        eval-generate eval
 
 install:
 	uv sync
@@ -43,3 +44,24 @@ ingest: download migrate
 # HadeethEnc's terms require using its latest version; exit 1 means "update available".
 check-updates:
 	uv run python scripts/check_hadeethenc_updates.py
+
+# --- Retrieval index (bge-m3) ---
+# Encode every unit into resumable shards under data/index/, then load them into
+# PostgreSQL. On a GPU (e.g. Kaggle) run: uv run python -m hadith_check.index.cli encode --device cuda --bf16
+INDEX_FLAGS ?= --bf16
+index-encode:
+	uv run python -m hadith_check.index.cli encode $(INDEX_FLAGS)
+
+index-import:
+	uv run python -m hadith_check.index.cli import
+
+index: index-encode index-import
+
+# --- Evaluation ---
+# Rebuild the synthetic dev/test sets (only needed when the corpus or generator changes).
+eval-generate:
+	uv run python -m hadith_check.evaluation.run generate
+
+# Calibrate thresholds on dev, evaluate on test, write eval/reports/<date>.{md,json}.
+eval:
+	uv run python -m hadith_check.evaluation.run eval
