@@ -47,6 +47,16 @@ uv run pre-commit install
 make check
 ```
 
+Run locally (PostgreSQL with pgvector and pg_trgm; settings in `.env`, see
+`.env.example`):
+
+```bash
+make ingest          # download pinned sources, migrate, load
+make index           # embed with bge-m3 and load the index (hours on CPU; see the Kaggle notebook)
+uv run python -m hadith_check.api    # internal API on :8000
+uv run python -m hadith_check.bot    # Telegram bot (long polling)
+```
+
 See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
 
 ## Data sources

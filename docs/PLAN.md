@@ -36,11 +36,14 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [ ] `make eval` → `eval/reports/<date>.{md,json}`; first report
 
 ## M3 — Telegram bot (text)
-- [ ] aiogram handlers, `/start /help /sources /privacy /about /lang`, group `/check`
-- [ ] i18n AR/TR/EN + completeness test + `docs/I18N_REVIEW.md`
-- [ ] Reply formatter with safety lines + share button
-- [ ] Rate limits, timeouts, error messages
-- [ ] `/v1/check` API
+- [x] aiogram handlers, `/start /help /sources /privacy /about /lang`, group `/check`
+- [x] i18n AR/TR/EN + completeness test + `docs/I18N_REVIEW.md` (native review pending)
+- [x] Reply formatter with safety lines + share button
+- [x] Rate limits (in memory, per salted user hash), timeouts, error messages
+- [x] `/v1/check` and `/v1/hadith/{key}` API, `/healthz`, `/readyz`
+- [x] `PRIVACY.md`, JSON logs with an allow-list of fields
+- [ ] Try the bot in Telegram (needs the bot token and the built index; M6)
+- [ ] Webhook mode (only if `DOMAIN` is set; M5/M6)
 
 ## M4 — Images
 - [ ] OCR interface; Tesseract engine; OpenCV preprocessing
