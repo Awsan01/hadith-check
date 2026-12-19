@@ -1,0 +1,110 @@
+"""OCR engines behind one interface, so PaddleOCR can be added later.
+
+The Tesseract engine first detects the script (Arabic or Latin) with Tesseract's own
+script detection, then reads with the matching language models, because mixing
+Arabic and Latin models in one pass lowers accuracy on both.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass
+from typing import Protocol
+
+import numpy as np
+import pytesseract
+
+from hadith_check.core.text import is_arabic
+from hadith_check.ocr.preprocess import preprocess
+
+__all__ = ["OcrEngine", "OcrResult", "OcrTimeoutError", "TesseractEngine"]
+
+_WS = re.compile(r"[ \t]+")
+# Tesseract's OpenMP threads fight each other (and the API's other work) on small
+# servers; one thread per process is faster in practice.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+
+
+class OcrTimeoutError(TimeoutError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class OcrResult:
+    text: str
+    confidence: float  # mean word confidence, 0..100 (-1 if unknown)
+    engine: str
+    langs: str
+    skew_deg: float = 0.0
+
+
+class OcrEngine(Protocol):
+    name: str
+
+    def recognize(self, image: np.ndarray) -> OcrResult: ...
+
+
+class TesseractEngine:
+    name = "tesseract"
+
+    def __init__(self, psm: int = 3, timeout: float = 12.0) -> None:
+        self.psm = psm
+        self.timeout = timeout
+
+    def _script(self, bw: np.ndarray) -> str:
+        """Tesseract's script detection; "unknown" when it cannot tell (short texts)."""
+        try:
+            osd = pytesseract.image_to_osd(bw, config="--psm 0", timeout=self.timeout)
+        except pytesseract.TesseractError:
+            return "unknown"
+        except RuntimeError as exc:  # pytesseract signals its timeout this way
+            raise OcrTimeoutError from exc
+        m = re.search(r"Script:\s*(\w+)", osd)
+        conf = re.search(r"Script confidence:\s*([\d.]+)", osd)
+        if m is None or (conf is not None and float(conf.group(1)) < 1.0):
+            return "unknown"
+        return m.group(1)
+
+    def _read(self, bw: np.ndarray, langs: str) -> tuple[str, float]:
+        try:
+            data = pytesseract.image_to_data(
+                bw,
+                lang=langs,
+                config=f"--oem 1 --psm {self.psm}",
+                timeout=self.timeout,
+                output_type=pytesseract.Output.DICT,
+            )
+        except RuntimeError as exc:
+            raise OcrTimeoutError from exc
+        lines: dict[tuple[int, int, int], list[str]] = {}
+        confs: list[float] = []
+        for i, word in enumerate(data["text"]):
+            word = (word or "").strip()
+            if not word:
+                continue
+            key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+            lines.setdefault(key, []).append(word)
+            c = float(data["conf"][i])
+            if c >= 0:
+                confs.append(c)
+        text = "\n".join(_WS.sub(" ", " ".join(ws)) for _, ws in sorted(lines.items()))
+        return text.strip(), (float(np.mean(confs)) if confs else -1.0)
+
+    def recognize(self, image: np.ndarray) -> OcrResult:
+        pre = preprocess(image)
+        script = self._script(pre.image)
+        if script == "Arabic":
+            langs = "ara"
+        elif script == "Latin":
+            langs = "tur+eng"
+        else:
+            # Unknown script: Arabic first (the main use case), then Latin if the result
+            # is not mostly Arabic letters.
+            langs = "ara"
+            text, conf = self._read(pre.image, langs)
+            if is_arabic(text):
+                return OcrResult(text, conf, self.name, langs, pre.skew_deg)
+            langs = "tur+eng"
+        text, conf = self._read(pre.image, langs)
+        return OcrResult(text, conf, self.name, langs, pre.skew_deg)
