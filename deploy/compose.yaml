@@ -1,0 +1,167 @@
+# Hadith Check production stack.
+#   docker compose -f deploy/compose.yaml up -d          (reads deploy/.env)
+# Webhook mode adds Caddy:   ... --profile webhook up -d
+# One-off commands (ingest, index import) use the "cli" service, for example:
+#   docker compose -f deploy/compose.yaml run --rm cli python -m hadith_check.ingest.cli all
+
+name: hadith-check
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-app: &app
+  image: ${HADITH_CHECK_IMAGE:-ghcr.io/awsan01/hadith-check:latest}
+  env_file: .env
+  environment: &app-env
+    POSTGRES_HOST: postgres
+    REDIS_URL: redis://redis:6379/0
+    BACKEND: queue
+    API_URL: http://api:8000
+  read_only: true
+  # pytesseract hands images to Tesseract through /tmp: a tmpfs keeps them in RAM.
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  networks: [internal]
+  logging: *logging
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-hadith_check}
+      # UTF-8 locale in which Arabic letters are alphanumeric (pg_trgm needs this).
+      POSTGRES_INITDB_ARGS: "--locale=en_US.UTF-8 --encoding=UTF8"
+      DB_OWNER_USER: ${DB_OWNER_USER:-hadith_owner}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set in deploy/.env}
+      APP_DB_USER: ${POSTGRES_USER:-hadith_app}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?set in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [internal]
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    # No persistence: queued messages and results live only in memory.
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    read_only: true
+    tmpfs: ["/data:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [internal]
+    logging: *logging
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *app-env
+      POSTGRES_USER: ${DB_OWNER_USER:-hadith_owner}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "hadith_check.worker"]
+    environment:
+      <<: *app-env
+      # No internet on this network: the model is fetched once by the cli service
+      # (python -m hadith_check.embed) into the shared cache.
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - hf-cache:/home/app/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "arq", "--check", "hadith_check.worker.tasks.WorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    command: ["python", "-m", "hadith_check.api"]
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  bot:
+    <<: *app
+    command: ["python", "-m", "hadith_check.bot"]
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [internal, egress]
+
+  caddy:
+    image: caddy:2.10-alpine
+    profiles: [webhook]
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    networks: [internal, egress]
+    logging: *logging
+
+  # One-off administration: ingestion, index import, evaluation.
+  cli:
+    <<: *app
+    profiles: [tools]
+    command: ["python", "-m", "hadith_check.ingest.cli", "--help"]
+    environment:
+      <<: *app-env
+      POSTGRES_USER: ${DB_OWNER_USER:-hadith_owner}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+    volumes:
+      - data:/app/data
+      - hf-cache:/home/app/.cache/huggingface
+    restart: "no"
+    networks: [internal, egress]
+
+networks:
+  # No internet access: postgres, redis, api and worker talk only to each other.
+  internal:
+    internal: true
+  # Outbound access for the bot (Telegram), Caddy and one-off downloads.
+  egress: {}
+
+volumes:
+  pgdata:
+  hf-cache:
+  data:
+  caddy-data:
+  caddy-config:

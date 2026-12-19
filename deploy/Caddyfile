@@ -1,0 +1,11 @@
+# Only used in webhook mode (docker compose --profile webhook up -d), when DOMAIN is set.
+# Caddy obtains and renews the HTTPS certificate automatically.
+{$DOMAIN} {
+	encode zstd gzip
+	handle /telegram/webhook {
+		reverse_proxy bot:8080
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,0 +1,23 @@
+# Only what the image needs: pyproject.toml, uv.lock, README.md, LICENSE, src/,
+# alembic.ini, migrations/.
+.git
+.github
+.venv
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+data
+eval
+notebooks
+tests
+docs
+scripts
+deploy
+site
+*.md
+!README.md
