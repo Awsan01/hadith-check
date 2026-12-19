@@ -7,7 +7,13 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "Awsan A. H. Khaled" }]
-dependencies = []
+dependencies = [
+    "alembic>=1.14",
+    "pgvector>=0.3",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
+]
 
 [dependency-groups]
 dev = [
@@ -32,7 +38,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "C4", "PT"]
-ignore = []
+# Arabic and Turkish letters are intentional in this codebase.
+ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -52,6 +59,7 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --cov=hadith_check --cov-report=term-missing"
+markers = ["db: needs PostgreSQL (DATABASE_URL)"]
 
 [tool.coverage.run]
 branch = true
