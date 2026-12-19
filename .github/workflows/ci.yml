@@ -37,6 +37,11 @@ jobs:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/hadith_check_test
     steps:
       - uses: actions/checkout@v4
+      - name: Install Tesseract (ara, tur, eng) and fonts for OCR tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara tesseract-ocr-tur \
+            tesseract-ocr-eng fonts-noto-core fonts-dejavu-core
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

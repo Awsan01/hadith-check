@@ -14,9 +14,13 @@ dependencies = [
     "httpx>=0.28",
     "huggingface-hub>=0.26",
     "numpy>=2.1",
+    "opencv-python-headless>=4.10",
     "pgvector>=0.3",
+    "pillow>=11.0",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
+    "pytesseract>=0.3.13",
+    "python-multipart>=0.0.18",
     "sqlalchemy>=2.0",
     "torch>=2.5",
     "transformers>=4.46",
@@ -68,6 +72,10 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "hadith_check.core.*"
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["pytesseract"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
