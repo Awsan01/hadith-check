@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 from datetime import UTC, datetime
+from itertools import chain
 
 from sqlalchemy import create_engine
 
@@ -13,9 +14,9 @@ from hadith_check.config import get_settings
 from hadith_check.ingest.download import download_manifest
 from hadith_check.ingest.load import link_clusters, load_hadiths
 from hadith_check.ingest.manifest import ManifestFile, load_manifest
-from hadith_check.sources import hadith_api
+from hadith_check.sources import hadeethenc, hadith_api
 
-SOURCES = ("hadith-api",)
+SOURCES = ("hadith-api", "hadeethenc")
 
 
 def _progress(i: int, n: int, f: ManifestFile, status: str) -> None:
@@ -31,10 +32,12 @@ def cmd_download() -> None:
 def cmd_load() -> None:
     settings = get_settings()
     engine = create_engine(settings.sqlalchemy_url())
-    manifest = load_manifest("hadith-api")
     # The pinned files are immutable, so the retrieval date is the date of this load.
     retrieved = datetime.now(UTC).date()
-    records = hadith_api.iter_hadiths(manifest, settings.raw_dir, retrieved)
+    records = chain(
+        hadith_api.iter_hadiths(load_manifest("hadith-api"), settings.raw_dir, retrieved),
+        hadeethenc.iter_hadiths(load_manifest("hadeethenc"), settings.raw_dir, retrieved),
+    )
     total = load_hadiths(
         engine,
         records,

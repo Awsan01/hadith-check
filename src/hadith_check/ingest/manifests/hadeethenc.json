@@ -1,0 +1,24 @@
+{
+  "source": "hadeethenc",
+  "version": "ar-v1.8.0 tr-v1.71.0 en-v1.25.0",
+  "license": "HadeethEnc terms (republish unmodified, credit source and version)",
+  "homepage": "https://hadeethenc.com/",
+  "base_url": "https://hadeethenc.com/",
+  "files": [
+    {
+      "path": "downloads/csv/HadeethEnc.com_ar-v1.8.0.csv",
+      "sha256": "81d58b15f67efe56a8e12dd274953019ad643e13b28500978c33bd6ecdcfed74",
+      "size": 10451301
+    },
+    {
+      "path": "downloads/csv/HadeethEnc.com_tr-v1.71.0.csv",
+      "sha256": "570b45e200dcc7d6f9345e13c429bd2ab03f743fb6254a77fd3de7c56aee595a",
+      "size": 10390004
+    },
+    {
+      "path": "downloads/csv/HadeethEnc.com_en-v1.25.0.csv",
+      "sha256": "a65e73317685f69cee26e56d2376516e375557b2e48a1d109a7eff5a6f07f48a",
+      "size": 10958600
+    }
+  ]
+}

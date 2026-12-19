@@ -18,7 +18,9 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 
 from hadith_check.ingest.load import link_clusters, load_hadiths
+from hadith_check.sources import hadeethenc
 from hadith_check.sources.hadith_api import iter_hadiths
+from tests.sources.test_hadeethenc import fixture_manifest as hadeethenc_manifest
 from tests.sources.test_hadith_api import fixture_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,3 +118,29 @@ def test_link_clusters(engine: Engine) -> None:
     with engine.connect() as c:
         unset = c.execute(text("SELECT count(*) FROM hadiths WHERE cluster_id IS NULL"))
         assert unset.scalar_one() == 0
+
+
+def test_hadeethenc_loads_with_takhrij_and_links(engine: Engine, fixtures_dir: Path) -> None:
+    m = hadeethenc_manifest(fixtures_dir)
+    load_hadiths(engine, hadeethenc.iter_hadiths(m, fixtures_dir, date(2026, 12, 19)))
+    link_clusters(engine)
+    with engine.connect() as c:
+        row = c.execute(
+            text(
+                "SELECT t.takhrij, t.version, t.source FROM hadith_texts t "
+                "JOIN hadiths h ON h.id = t.hadith_id "
+                "WHERE h.key = 'hadeethenc:2962' AND t.lang = 'ar'"
+            )
+        ).one()
+        assert tuple(row) == ("متفق عليه", "v1.8.0", "hadeethenc")
+        graders = (
+            c.execute(
+                text(
+                    "SELECT DISTINCT g.grader FROM grades g JOIN hadiths h ON h.id = g.hadith_id "
+                    "WHERE h.key LIKE 'hadeethenc:%'"
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert graders == ["HadeethEnc.com"]
