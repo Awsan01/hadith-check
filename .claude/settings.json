@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "permissions": {
+    "allow": [
+      "Bash(git *)", "Bash(gh *)", "Bash(uv *)", "Bash(pytest *)",
+      "Bash(ruff *)", "Bash(mypy *)", "Bash(make *)", "Bash(docker *)",
+      "Bash(pre-commit *)"
+    ],
+    "deny": [
+      "Read(./.env)", "Read(./.env.local)", "Read(./.env.production)", "Read(./deploy/.env)",
+      "Bash(git push --force *)", "Bash(git push -f *)", "Bash(gh repo delete *)"
+    ]
+  }
+}

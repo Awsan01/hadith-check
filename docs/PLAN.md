@@ -1,0 +1,67 @@
+# Plan
+
+Living checklist. Tick a step when its commit is on `main` with green CI.
+
+## M0 — Foundation
+- [x] Confirm project variables
+- [ ] Repo settings: public, description, topics, secret scanning + push protection
+      (must be done by the owner; the dev environment cannot change repo settings)
+- [x] LICENSE (Apache-2.0), README skeleton, `.gitignore`, `.env.example`
+- [x] `CLAUDE.md`, `.claude/settings.json`, `docs/PLAN.md`
+- [x] Python project skeleton (uv, ruff, mypy, pytest)
+- [x] pre-commit (ruff, ruff-format, whitespace fixers, gitleaks)
+- [x] CI skeleton (lint, type-check, tests, gitleaks)
+- [x] Attribution check
+
+## M1 — Data ingestion
+- [ ] Pinned downloaders with SHA-256 checksums → `data/raw/`
+- [ ] hadith-api loader (ara, ara-nodiacritics, tur, eng editions)
+- [ ] HadeethEnc loader (AR/TR/EN); terms reviewed in `docs/DATA_SOURCES.md`
+- [ ] Provenance model on every record
+- [ ] Arabic normalizer (diacritics, tatweel, alef/hamza, ى/ة, digits, honorifics)
+- [ ] isnad/matn split
+- [ ] DB schema + Alembic migrations (pgvector, pg_trgm, UTF-8 locale)
+- [ ] CI test: pg_trgm similarity on Arabic
+- [ ] Dedup and cross-source linking
+- [ ] `make ingest` + tests
+
+## M2 — Retrieval core and evaluation
+- [ ] bge-m3 dense + sparse embeddings; resumable `make index`
+- [ ] Kaggle notebook to build the index → Release asset
+- [ ] Dense (HNSW), sparse, trigram search; RRF fusion
+- [ ] Decision logic (FOUND / CLOSEST / NOT_FOUND) with calibrated thresholds
+- [ ] Synthetic eval generator (truncation, typos, diacritics, merges, cross-lingual)
+- [ ] Metrics (R@1/5/10, MRR, FOUND precision, coverage, NOT_FOUND acc, latency)
+- [ ] `make eval` → `eval/reports/<date>.{md,json}`; first report
+
+## M3 — Telegram bot (text)
+- [ ] aiogram handlers, `/start /help /sources /privacy /about /lang`, group `/check`
+- [ ] i18n AR/TR/EN + completeness test + `docs/I18N_REVIEW.md`
+- [ ] Reply formatter with safety lines + share button
+- [ ] Rate limits, timeouts, error messages
+- [ ] `/v1/check` API
+
+## M4 — Images
+- [ ] OCR interface; Tesseract engine; OpenCV preprocessing
+- [ ] Rendered-image OCR eval set and report
+
+## M5 — Production hardening
+- [ ] Multi-arch non-root images; compose (bot, api, worker, postgres, redis, caddy?)
+- [ ] arq worker queue; health checks; JSON logs; metrics
+- [ ] CodeQL, Dependabot, release workflow; load test
+
+## M6 — Live
+- [ ] `deploy/bootstrap.sh`, deploy workflow, smoke test, `docs/RUNBOOK.md`
+- [ ] Bot profile/commands in AR/TR/EN
+- [ ] Landing page (GitHub Pages, AR RTL/TR/EN)
+- [ ] CITATION.cff, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY
+- [ ] Release `v0.1.0`
+
+## M7 — Next steps (ask first)
+Segmentation of multi-hadith messages, reranker, scholar-reviewed fabricated list,
+`/donate` + `/forget`, Dorar adapter, WhatsApp Cloud API, bge-m3 fine-tuning.
+
+## Release gates (v0.1)
+- Recall@5 ≥ 0.90 on Arabic exact + partial
+- FOUND precision ≥ 0.95
+- p95 latency ≤ 3 s text, ≤ 8 s image, on 2 vCPU
