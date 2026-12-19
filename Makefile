@@ -1,5 +1,5 @@
 .PHONY: install lint format typecheck test test-db coverage-core check precommit \
-        migrate download ingest
+        migrate download ingest check-updates
 
 install:
 	uv sync
@@ -39,3 +39,7 @@ download:
 # Download, migrate, then load and link everything (idempotent; re-run to resume).
 ingest: download migrate
 	uv run python -m hadith_check.ingest.cli load
+
+# HadeethEnc's terms require using its latest version; exit 1 means "update available".
+check-updates:
+	uv run python scripts/check_hadeethenc_updates.py

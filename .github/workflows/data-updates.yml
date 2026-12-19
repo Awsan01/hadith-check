@@ -1,0 +1,22 @@
+name: Data source updates
+
+# HadeethEnc's terms ask republishers to use its latest version. This job fails when a
+# newer version is published, so the failure shows up in the Actions tab.
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hadeethenc:
+    name: HadeethEnc version check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: make check-updates
