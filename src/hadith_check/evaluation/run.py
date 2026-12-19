@@ -363,18 +363,198 @@ keep {r["calibration"]["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
 """
 
 
+def cmd_generate_ocr() -> None:
+    from hadith_check.evaluation.ocr_eval import build_ocr_items
+
+    items = build_ocr_items(_load_split("test"))
+    n = write_jsonl(DATASETS / "ocr_test.jsonl", items)
+    print(f"wrote {n} items to ocr_test.jsonl")
+
+
+def cmd_eval_ocr(engine: Engine, model: str, threads: int) -> None:
+    import torch
+
+    from hadith_check.core.decision import decide
+    from hadith_check.embed.bge_m3 import BgeM3Encoder
+    from hadith_check.evaluation.ocr_eval import cer, ensure_images
+    from hadith_check.ocr.engine import TesseractEngine
+    from hadith_check.ocr.image import decode_image
+    from hadith_check.search.pipeline import default_thresholds
+
+    torch.set_num_threads(threads)
+    th = default_thresholds()
+    items = read_jsonl(DATASETS / "ocr_test.jsonl")
+    made = ensure_images(items, ROOT)
+    print(f"rendered {made} missing images")
+    retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model)
+    ocr = TesseractEngine(timeout=30.0)
+    heldout_keys = set(json.loads((DATASETS / "heldout_keys.json").read_text()))
+    exclude = set(_clusters_of(engine, heldout_keys).values())
+    gold_map = _clusters_of(engine, {k for it in items for k in it.gold_hadith_ids})
+    retriever.search("warm up")
+
+    outs: list[ItemOutcome] = []
+    rows: list[dict[str, object]] = []
+    for n, it in enumerate(items, start=1):
+        data = (ROOT / (it.image_path or "")).read_bytes()
+        t0 = time.perf_counter()
+        res = ocr.recognize(decode_image(data))
+        ocr_ms = (time.perf_counter() - t0) * 1000
+        segs = []
+        for seg in segment(res.text):
+            sr = retriever.search(seg, exclude_clusters=exclude)
+            d = decide(sr.candidates, th)
+            segs.append(
+                SegmentOutcome(
+                    status=d.status.value,
+                    ranked_clusters=[c.cluster_id for c in sr.candidates[:10]],
+                    decided_clusters=[c.cluster_id for c in d.candidates],
+                )
+            )
+        total_ms = (time.perf_counter() - t0) * 1000
+        outs.append(
+            ItemOutcome(
+                item_id=it.id,
+                match_type=it.match_type.value,
+                lang=it.lang,
+                negative=it.is_negative,
+                gold_clusters={gold_map[k] for k in it.gold_hadith_ids if k in gold_map},
+                segments=segs or [SegmentOutcome("NOT_FOUND", [], [])],
+                latency_ms=total_ms,
+            )
+        )
+        spec = it.notes.split("; ", 1)[1]
+        rows.append(
+            {
+                "id": it.id,
+                "lang": it.lang,
+                "cer": cer(it.input_text or "", res.text),
+                "ocr_ms": ocr_ms,
+                "langs": res.langs,
+                "font": spec.split(";")[0].split("=")[1],
+                "dark": "dark=True" in spec,
+                "rotated": "rotate=0.0" not in spec,
+            }
+        )
+        if n % 20 == 0 or n == len(items):
+            print(f"[ocr] {n}/{len(items)}", flush=True)
+
+    def cer_stats(sel: list[dict[str, object]]) -> dict[str, float]:
+        v = np.array([float(r["cer"]) for r in sel])  # type: ignore[arg-type]
+        t = np.array([float(r["ocr_ms"]) for r in sel])  # type: ignore[arg-type]
+        return {
+            "n": float(len(v)),
+            "cer_mean": float(v.mean()),
+            "cer_median": float(np.median(v)),
+            "ocr_ms_p50": float(np.percentile(t, 50)),
+            "ocr_ms_p95": float(np.percentile(t, 95)),
+        }
+
+    cer_groups: dict[str, dict[str, float]] = {"all": cer_stats(rows)}
+    for key in ("lang", "font", "dark", "rotated"):
+        for val in sorted({str(r[key]) for r in rows}):
+            cer_groups[f"{key}={val}"] = cer_stats([r for r in rows if str(r[key]) == val])
+
+    overall = summarize(outs)
+    groups = summarize_groups(outs)
+    gate = {
+        "value": overall["latency_p95_ms"],
+        "threshold": 8000.0,
+        "pass": overall["latency_p95_ms"] is not None
+        and float(overall["latency_p95_ms"]) <= 8000.0,
+    }
+    now = datetime.now(UTC)
+    report = {
+        "date": now.isoformat(timespec="seconds"),
+        "commit": _git_commit(),
+        "model": model,
+        "ocr_engine": "tesseract " + str(_tesseract_version()),
+        "items": len(items),
+        "environment": {"cpus_visible": os.cpu_count(), "torch_threads": threads},
+        "thresholds": th.to_dict(),
+        "gate_latency_p95_image_ms": gate,
+        "cer": cer_groups,
+        "test": {"overall": overall, **groups},
+        "per_item": rows,
+    }
+    stem = now.strftime("%Y-%m-%d") + "-ocr"
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    (REPORTS / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    (REPORTS / f"{stem}.md").write_text(render_ocr_markdown(report))
+    print(json.dumps({"gate": gate, "cer": cer_groups["all"]}, indent=2))
+
+
+def _tesseract_version() -> str:
+    import pytesseract
+
+    return str(pytesseract.get_tesseract_version())
+
+
+def render_ocr_markdown(r: dict) -> str:  # type: ignore[type-arg]
+    g = r["gate_latency_p95_image_ms"]
+    cer_rows = "\n".join(
+        f"| {k} | {int(v['n'])} | {v['cer_mean']:.3f} | {v['cer_median']:.3f} | "
+        f"{v['ocr_ms_p50']:.0f} | {v['ocr_ms_p95']:.0f} |"
+        for k, v in r["cer"].items()
+    )
+    return f"""# OCR evaluation report — {r["date"][:10]}
+
+Commit `{r["commit"]}` · {r["ocr_engine"]} · model `{r["model"]}` · {r["items"]} rendered
+images. Thresholds: the text thresholds calibrated on the dev set (no separate tuning for
+images). Model inference limited to {r["environment"]["torch_threads"]} threads;
+Tesseract runs single-threaded.
+
+## Release gate
+
+| gate | value | target | result |
+|---|---|---|---|
+| latency p95, image (ms) | {_fmt(g["value"])} | ≤ 8000 | {"PASS" if g["pass"] else "FAIL"} |
+
+## OCR quality (character error rate on normalized text)
+
+| group | n | CER mean | CER median | OCR p50 ms | OCR p95 ms |
+|---|---|---|---|---|---|
+{cer_rows}
+
+## Retrieval and decision on OCR output
+
+{_table({"all": r["test"]["overall"]}, "set")}
+
+### By match type
+
+{_table(r["test"]["match_type"], "match_type")}
+
+### By language
+
+{_table(r["test"]["lang"], "lang")}
+
+## Method and limitations
+
+- Images are rendered, not photographed: clean fonts with seeded noise, small rotations,
+  dark mode and JPEG compression. Real screenshots (chat bubbles, emojis, mixed
+  layouts, phone photos of paper) are harder; a hand-collected image set is planned.
+- Ground-truth texts come from hadith-api (Unlicense) only; HadeethEnc texts are never
+  altered into test inputs.
+- Long texts are cut at {900} characters before rendering, like a single screenshot.
+"""
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="hadith-check-eval")
-    p.add_argument("command", choices=["generate", "eval"])
+    p.add_argument("command", choices=["generate", "eval", "generate-ocr", "eval-ocr"])
     p.add_argument("--threads", type=int, default=EVAL_THREADS)
     args = p.parse_args(argv)
     settings = get_settings()
     engine = create_engine(settings.sqlalchemy_url())
+    from hadith_check.embed.constants import MODEL_TAG
+
     if args.command == "generate":
         cmd_generate(engine)
+    elif args.command == "generate-ocr":
+        cmd_generate_ocr()
+    elif args.command == "eval-ocr":
+        cmd_eval_ocr(engine, MODEL_TAG, args.threads)
     else:
-        from hadith_check.embed.constants import MODEL_TAG
-
         cmd_eval(engine, MODEL_TAG, args.threads)
     return 0
 

@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara tesseract-ocr-tur \
-            tesseract-ocr-eng fonts-noto-core fonts-dejavu-core
+            tesseract-ocr-eng fonts-noto-core fonts-dejavu-core fonts-hosny-amiri fonts-kacst-one
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import io
 import random
+import unicodedata
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+
+from hadith_check.core.normalize import normalize
 
 __all__ = ["FONTS", "RenderSpec", "random_spec", "render"]
 
@@ -24,6 +28,7 @@ FONTS: dict[str, dict[str, str]] = {
         "noto-sans": "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
         "amiri": "/usr/share/fonts/opentype/fonts-hosny-amiri/Amiri-Regular.ttf",
         "kacst-one": "/usr/share/fonts/truetype/kacst-one/KacstOne.ttf",
+        "dejavu": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     },
     "latin": {
         "dejavu": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -31,6 +36,9 @@ FONTS: dict[str, dict[str, str]] = {
         "noto-serif": "/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf",
     },
 }
+
+
+FALLBACK_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +65,34 @@ def random_spec(rng: random.Random, lang: str) -> RenderSpec:
     )
 
 
+@lru_cache
+def _cmap(path: str) -> frozenset[int]:
+    from fontTools.ttLib import TTFont
+
+    with TTFont(path, lazy=True) as f:
+        return frozenset(f.getBestCmap())
+
+
+def drawable(text: str, path: str) -> str:
+    """Drop what a screen would never show (format characters such as U+200F), and
+    characters the font cannot draw that the search normalization ignores anyway
+    (punctuation, the ligature ﷺ): phones draw those with a fallback font. A missing
+    letter is an error: pick another font."""
+    cmap = _cmap(path)
+    out = []
+    for c in text:
+        cat = unicodedata.category(c)
+        if cat == "Cf":
+            continue
+        if ord(c) in cmap or c.isspace():
+            out.append(c)
+        elif cat[0] in "PS" or cat == "Mn" or not normalize(c):
+            continue  # e.g. punctuation, or the ligature ﷺ (removed by normalization)
+        else:
+            raise ValueError(f"font {path} cannot draw {c!r}")
+    return "".join(out)
+
+
 def _wrap(text: str, font: ImageFont.FreeTypeFont, width: int, rtl: bool) -> list[str]:
     direction = "rtl" if rtl else "ltr"
     lines: list[str] = []
@@ -77,6 +113,12 @@ def render(text: str, lang: str, spec: RenderSpec, seed: int) -> bytes:
     """Return a JPEG image of ``text``."""
     rtl = lang == "ar"
     path = FONTS["ar" if rtl else "latin"][spec.font]
+    try:
+        text = drawable(text, path)
+    except ValueError:
+        # Like a phone's font fallback: DejaVu Sans covers Latin and Arabic letters.
+        path = FALLBACK_FONT
+        text = drawable(text, path)
     font = ImageFont.truetype(path, spec.size, layout_engine=ImageFont.Layout.RAQM)
     pad = 32
     inner = spec.width - 2 * pad

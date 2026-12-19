@@ -35,6 +35,8 @@ dev = [
   "pytest-cov>=6.0",
   "pre-commit>=4.0",
   "pytest-asyncio>=0.24",
+  "rapidfuzz>=3.10",
+  "fonttools>=4.55",
 ]
 
 [build-system]
@@ -74,7 +76,7 @@ module = "hadith_check.core.*"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["pytesseract"]
+module = ["pytesseract", "fontTools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

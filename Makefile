@@ -1,6 +1,6 @@
 .PHONY: install lint format typecheck test test-db coverage-core check precommit \
         migrate download ingest check-updates index index-encode index-import \
-        eval-generate eval
+        eval-generate eval eval-ocr-generate eval-ocr
 
 install:
 	uv sync
@@ -65,3 +65,11 @@ eval-generate:
 # Calibrate thresholds on dev, evaluate on test, write eval/reports/<date>.{md,json}.
 eval:
 	uv run python -m hadith_check.evaluation.run eval
+
+# OCR: pick rendered-image items from the test set (render specs are recorded), then
+# render missing images into data/eval/ocr/ and evaluate OCR + retrieval.
+eval-ocr-generate:
+	uv run python -m hadith_check.evaluation.run generate-ocr
+
+eval-ocr:
+	uv run python -m hadith_check.evaluation.run eval-ocr
