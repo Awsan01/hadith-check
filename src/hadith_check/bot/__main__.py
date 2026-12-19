@@ -11,7 +11,7 @@ from aiogram import Bot, Dispatcher
 from hadith_check.bot.client import ApiClient
 from hadith_check.bot.handlers import BotDeps, router
 from hadith_check.bot.state import LanguagePrefs, RateLimiter
-from hadith_check.config import get_settings
+from hadith_check.config import Settings, get_settings
 from hadith_check.ingest.manifest import load_manifest
 from hadith_check.logs import setup_logging
 
@@ -38,11 +38,11 @@ async def run() -> int:
     if not s.log_hash_salt.get_secret_value():
         print("LOG_HASH_SALT is not set (see .env.example)", file=sys.stderr)
         return 2
-    if s.bot_mode != "polling":
-        print(
-            "Only BOT_MODE=polling is implemented; webhook mode comes with DOMAIN (M5/M6).",
-            file=sys.stderr,
-        )
+    if s.bot_mode not in ("polling", "webhook"):
+        print("BOT_MODE must be polling or webhook", file=sys.stderr)
+        return 2
+    if s.bot_mode == "webhook" and not (s.domain and s.webhook_secret):
+        print("BOT_MODE=webhook needs DOMAIN and WEBHOOK_SECRET", file=sys.stderr)
         return 2
     api = ApiClient(
         s.api_url,
@@ -61,13 +61,41 @@ async def run() -> int:
     bot = Bot(s.telegram_bot_token.get_secret_value())
     dp = Dispatcher()
     dp.include_router(router)
-    log.info("bot.start")
+    log.info("bot.start", extra={"kind": s.bot_mode})
     try:
-        await dp.start_polling(bot, deps=deps, allowed_updates=dp.resolve_used_update_types())
+        if s.bot_mode == "webhook":
+            await run_webhook(dp, bot, deps, s)
+        else:
+            await bot.delete_webhook(drop_pending_updates=False)
+            await dp.start_polling(bot, deps=deps, allowed_updates=dp.resolve_used_update_types())
     finally:
         await api.close()
         await bot.session.close()
     return 0
+
+
+async def run_webhook(dp: Dispatcher, bot: Bot, deps: BotDeps, s: Settings) -> None:
+    import uvicorn
+
+    from hadith_check.bot.webhook import create_webhook_app, webhook_url
+
+    if s.webhook_secret is None:
+        raise RuntimeError("WEBHOOK_SECRET is required in webhook mode")
+    secret = s.webhook_secret.get_secret_value()
+    await bot.set_webhook(
+        webhook_url(s.domain),
+        secret_token=secret,
+        allowed_updates=dp.resolve_used_update_types(),
+    )
+    app = create_webhook_app(dp, bot, secret, deps=deps)
+    config = uvicorn.Config(
+        app,
+        host="0.0.0.0",  # noqa: S104 (inside its container, reached only through Caddy)
+        port=s.webhook_port,
+        log_config=None,
+        access_log=False,
+    )
+    await uvicorn.Server(config).serve()
 
 
 def main() -> None:
