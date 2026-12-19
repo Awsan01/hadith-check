@@ -1,0 +1,99 @@
+"""CheckService end to end on the fixture corpus (fake encoder, real PostgreSQL)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+
+from hadith_check.api.app import create_app
+from hadith_check.config import Settings
+from hadith_check.core.decision import Thresholds
+from hadith_check.search.retriever import HybridRetriever
+from hadith_check.search.service import CheckService
+from tests.integration.conftest import MODEL, FakeEncoder
+
+pytestmark = pytest.mark.db
+FX = Path(__file__).resolve().parents[1] / "fixtures"
+TH = Thresholds(
+    found_lexical=0.8, found_dense=0.99, found_margin=0.1, closest_dense=0.9, closest_lexical=0.7
+)
+
+
+@pytest.fixture(scope="module")
+def service(indexed_engine: Engine) -> CheckService:
+    r = HybridRetriever(indexed_engine, FakeEncoder(), MODEL)
+    return CheckService(indexed_engine, r, TH, MODEL)
+
+
+def _raw(edition: str, n: int) -> dict[str, object]:
+    data = json.loads((FX / f"hadith-api/editions/{edition}.json").read_text("utf-8"))
+    found: dict[str, object] = next(h for h in data["hadiths"] if h["hadithnumber"] == n)
+    return found
+
+
+def test_found_returns_verbatim_text_grades_and_translation(service: CheckService) -> None:
+    res = service.check("كان إذا أراد البراز انطلق حتى لا يراه أحد", "tr")
+    seg = res.segments[0]
+    assert seg.status == "FOUND"
+    h = seg.matches[0].hadiths[0]
+    assert h.key == "hadith-api:abudawud:2"
+    assert h.original is not None
+    assert h.original.text == _raw("ara-abudawud", 2)["text"]  # verbatim, diacritics kept
+    assert h.original.credit.license == "Unlicense"
+    assert h.original.link is not None
+    assert h.original.link.endswith("/editions/ara-abudawud/2.json")
+    graders = [(g.grader, g.grade) for g in h.grades]
+    assert ("Zubair Ali Zai", "Daif") in graders  # differing graders are all shown
+    assert len(graders) == 4
+    assert h.translation is not None
+    assert h.translation.lang == "tr"
+    assert h.translation.text == _raw("tur-abudawud", 2)["text"]
+    assert h.translation.translator is None  # not stated by the source
+
+
+def test_arabic_user_gets_no_translation(service: CheckService) -> None:
+    res = service.check("كان إذا أراد البراز انطلق حتى لا يراه أحد", "ar")
+    assert res.segments[0].matches[0].hadiths[0].translation is None
+
+
+def test_bukhari_has_no_grade(service: CheckService) -> None:
+    res = service.check("إنما الأعمال بالنيات وإنما لكل امرئ ما نوى", "en")
+    h = res.segments[0].matches[0].hadiths[0]
+    assert h.collection == "bukhari"
+    assert h.grades == []
+    assert h.translation is not None
+    assert h.translation.translator == "Muhsin Khan"
+
+
+def test_hadeethenc_details(service: CheckService) -> None:
+    h = service.hadith("hadeethenc:2962", "en")
+    assert h is not None
+    assert h.original is not None
+    assert h.original.takhrij == "متفق عليه"
+    assert h.original.credit.version == "v1.8.0"
+    assert h.translation is not None
+    assert h.translation.credit.version == "v1.25.0"
+    assert h.translation.link == "https://hadeethenc.com/en/browse/hadith/2962"
+    assert [g.edition for g in h.grades] == ["hadeethenc-en"]  # user's language
+    assert service.hadith("hadeethenc:2962", "ar").grades[0].grade == "صحيح"  # type: ignore[union-attr]
+
+
+def test_not_found(service: CheckService) -> None:
+    res = service.check("The weather is lovely today, shall we go for a walk?", "en")
+    assert [s.status for s in res.segments] == ["NOT_FOUND"]
+    assert res.segments[0].matches == []
+
+
+def test_api_end_to_end(service: CheckService) -> None:
+    app = create_app(Settings(), backend_factory=lambda s: service)
+    with TestClient(app) as c:
+        assert c.get("/readyz").status_code == 200
+        r = c.post(
+            "/v1/check", json={"text": "إنما الأعمال بالنيات وإنما لكل امرئ ما نوى", "lang": "en"}
+        )
+        assert r.status_code == 200
+        assert r.json()["segments"][0]["matches"][0]["hadiths"][0]["key"] == "hadith-api:bukhari:1"

@@ -24,6 +24,28 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data")
 
+    # --- API service ---
+    api_host: str = "0.0.0.0"  # noqa: S104 (inside its container, behind the internal network)
+    api_port: int = 8000
+    api_url: str = "http://api:8000"  # how the bot reaches the API
+    api_token: SecretStr | None = None  # optional shared secret between bot and API
+    api_concurrency: int = 2  # parallel checks; more only oversubscribes the CPU
+    model_threads: int | None = None
+
+    # --- Telegram bot ---
+    telegram_bot_token: SecretStr | None = None
+    telegram_bot_username: str = "hadithcheck"
+    bot_mode: str = "polling"  # "webhook" only when DOMAIN is set
+    domain: str = ""
+
+    # --- Limits ---
+    rate_limit_per_hour: int = 20
+    text_timeout_seconds: float = 5.0
+    image_timeout_seconds: float = 15.0
+
+    # --- Privacy ---
+    log_hash_salt: SecretStr = SecretStr("")
+
     def sqlalchemy_url(self) -> str:
         if self.database_url is not None:
             return self.database_url.get_secret_value()
