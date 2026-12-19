@@ -14,16 +14,17 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [x] Attribution check
 
 ## M1 — Data ingestion
-- [ ] Pinned downloaders with SHA-256 checksums → `data/raw/`
-- [ ] hadith-api loader (ara, ara-nodiacritics, tur, eng editions)
+- [x] Pinned downloaders with SHA-256 checksums → `data/raw/`
+- [x] hadith-api loader (ara, ara-nodiacritics, tur, eng editions)
 - [ ] HadeethEnc loader (AR/TR/EN); terms reviewed in `docs/DATA_SOURCES.md`
-- [ ] Provenance model on every record
-- [ ] Arabic normalizer (diacritics, tatweel, alef/hamza, ى/ة, digits, honorifics)
-- [ ] isnad/matn split
-- [ ] DB schema + Alembic migrations (pgvector, pg_trgm, UTF-8 locale)
-- [ ] CI test: pg_trgm similarity on Arabic
-- [ ] Dedup and cross-source linking
-- [ ] `make ingest` + tests
+      (blocked: `hadeethenc.com` not reachable from the dev environment)
+- [x] Provenance model on every record
+- [x] Arabic normalizer (diacritics, tatweel, alef/hamza, ى/ة, digits, honorifics)
+- [x] isnad/matn split (heuristic; method recorded per row)
+- [x] DB schema + Alembic migrations (pgvector, pg_trgm, UTF-8 locale)
+- [x] CI test: pg_trgm similarity on Arabic
+- [x] Dedup and cross-source linking (exact normalized matn → `cluster_id`)
+- [x] `make ingest` + tests
 
 ## M2 — Retrieval core and evaluation
 - [ ] bge-m3 dense + sparse embeddings; resumable `make index`
