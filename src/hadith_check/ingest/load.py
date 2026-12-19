@@ -16,7 +16,7 @@ from sqlalchemy import Connection, Engine, text
 from sqlalchemy.dialects.postgresql import insert
 
 from hadith_check.core.isnad import split_isnad_matn
-from hadith_check.core.models import Provenance, SourceHadith, TextRole
+from hadith_check.core.models import HadithText, Provenance, SourceHadith, TextRole
 from hadith_check.core.normalize import normalize
 from hadith_check.db.schema import collections, grades, hadith_texts, hadiths
 
@@ -46,7 +46,7 @@ def _prov(p: Provenance) -> dict[str, Any]:
     }
 
 
-def text_row(hadith_id: int, t: Any) -> dict[str, Any]:
+def text_row(hadith_id: int, t: HadithText) -> dict[str, Any]:
     """Build a hadith_texts row: verbatim text plus its normalized search fields."""
     split = split_isnad_matn(t.text)
     matn_search = normalize(split.matn)
@@ -56,6 +56,7 @@ def text_row(hadith_id: int, t: Any) -> dict[str, Any]:
         "role": t.role.value,
         "text": t.text,
         "translator": t.translator,
+        "takhrij": t.takhrij,
         "search_text": normalize(t.text),
         "matn": split.matn,
         "matn_search": matn_search,

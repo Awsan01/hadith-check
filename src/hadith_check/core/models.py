@@ -53,6 +53,7 @@ class HadithText:
     text: str  # verbatim, for display
     provenance: Provenance
     translator: str | None = None  # as stated by the source; None if not stated
+    takhrij: str | None = None  # source's own attribution line, verbatim (e.g. "رواه مسلم")
 
 
 @dataclass(slots=True)

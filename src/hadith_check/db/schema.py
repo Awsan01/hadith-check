@@ -71,6 +71,7 @@ hadith_texts = Table(
     Column("role", Text, nullable=False),
     Column("text", Text, nullable=False),  # verbatim, for display
     Column("translator", Text),  # as stated by the source
+    Column("takhrij", Text),  # the source's attribution line, verbatim
     Column("search_text", Text, nullable=False),  # normalized full text
     Column("matn", Text, nullable=False),  # verbatim slice of text
     Column("matn_search", Text, nullable=False),  # normalized matn
