@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 __all__ = [
+    "MAX_IMAGE_BYTES",
     "MAX_TEXT_CHARS",
     "CheckRequest",
     "CheckResponse",
@@ -19,11 +20,13 @@ __all__ = [
     "HadithOut",
     "LangCode",
     "MatchOut",
+    "OcrOut",
     "SegmentOut",
     "TextOut",
 ]
 
 MAX_TEXT_CHARS = 4000
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # JPEG, PNG or WEBP
 LangCode = Literal["ar", "tr", "en"]
 StatusCode = Literal["FOUND", "CLOSEST", "NOT_FOUND"]
 
@@ -82,7 +85,18 @@ class CheckRequest(BaseModel):
     lang: LangCode = "en"
 
 
+class OcrOut(BaseModel):
+    """Text read from an image (used only as the search query; shown back to the user
+    so they can see what was searched)."""
+
+    text: str
+    confidence: float
+    engine: str
+    langs: str
+
+
 class CheckResponse(BaseModel):
     segments: list[SegmentOut]
     model: str
     elapsed_ms: float
+    ocr: OcrOut | None = None

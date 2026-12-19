@@ -12,6 +12,7 @@ from sqlalchemy import Engine
 from hadith_check.api.app import create_app
 from hadith_check.config import Settings
 from hadith_check.core.decision import Thresholds
+from hadith_check.ocr.engine import OcrResult
 from hadith_check.search.retriever import HybridRetriever
 from hadith_check.search.service import CheckService
 from tests.integration.conftest import MODEL, FakeEncoder
@@ -97,3 +98,34 @@ def test_api_end_to_end(service: CheckService) -> None:
         )
         assert r.status_code == 200
         assert r.json()["segments"][0]["matches"][0]["hadiths"][0]["key"] == "hadith-api:bukhari:1"
+
+
+class FakeOcr:
+    name = "fake"
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def recognize(self, image: object) -> OcrResult:
+        return OcrResult(self.text, 90.0, "fake", "ara")
+
+
+def _png() -> bytes:
+    import cv2
+    import numpy as np
+
+    return cv2.imencode(".png", np.full((10, 10, 3), 255, np.uint8))[1].tobytes()
+
+
+def test_check_image_uses_ocr_text(indexed_engine: Engine) -> None:
+    r = HybridRetriever(indexed_engine, FakeEncoder(), MODEL)
+    svc = CheckService(
+        indexed_engine, r, TH, MODEL, ocr=FakeOcr("إنما الأعمال بالنيات وإنما لكل امرئ ما نوى")
+    )
+    res = svc.check_image(_png(), "en")
+    assert res.ocr is not None
+    assert res.ocr.engine == "fake"
+    assert res.segments[0].status == "FOUND"
+    empty = CheckService(indexed_engine, r, TH, MODEL, ocr=FakeOcr("  ")).check_image(_png(), "en")
+    assert empty.segments == []
+    assert empty.ocr is not None

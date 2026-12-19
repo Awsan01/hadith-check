@@ -14,10 +14,12 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Protocol
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from hadith_check.config import Settings, get_settings
+from hadith_check.ocr.engine import OcrTimeoutError
+from hadith_check.ocr.image import MAX_IMAGE_BYTES, ImageError
 from hadith_check.schemas import CheckRequest, CheckResponse, HadithOut, LangCode
 
 __all__ = ["CheckBackend", "create_app"]
@@ -29,6 +31,7 @@ class CheckBackend(Protocol):
     model: str
 
     def check(self, message: str, lang: LangCode) -> CheckResponse: ...
+    def check_image(self, data: bytes, lang: LangCode) -> CheckResponse: ...
     def hadith(self, key: str, lang: LangCode) -> HadithOut | None: ...
     def ready(self) -> bool: ...
 
@@ -39,6 +42,7 @@ def _default_backend(settings: Settings) -> CheckBackend:
 
     from hadith_check.embed.bge_m3 import BgeM3Encoder
     from hadith_check.embed.constants import MODEL_TAG
+    from hadith_check.ocr.engine import TesseractEngine
     from hadith_check.search.pipeline import default_thresholds
     from hadith_check.search.retriever import HybridRetriever
     from hadith_check.search.service import CheckService
@@ -46,7 +50,8 @@ def _default_backend(settings: Settings) -> CheckBackend:
     engine = create_engine(settings.sqlalchemy_url(), pool_pre_ping=True)
     encoder = BgeM3Encoder(threads=settings.model_threads)
     retriever = HybridRetriever(engine, encoder, MODEL_TAG)
-    return CheckService(engine, retriever, default_thresholds(), MODEL_TAG)
+    ocr = TesseractEngine(timeout=settings.image_timeout_seconds)
+    return CheckService(engine, retriever, default_thresholds(), MODEL_TAG, ocr=ocr)
 
 
 def get_backend(request: Request) -> CheckBackend:
@@ -109,6 +114,42 @@ def create_app(
                 raise HTTPException(status_code=504, detail="timeout") from exc
         log.info(
             "check.done",
+            extra={
+                "ms": round((time.perf_counter() - t0) * 1000),
+                "statuses": [s.status for s in res.segments],
+            },
+        )
+        return res
+
+    @app.post("/v1/check-image", dependencies=[Depends(auth)])
+    async def v1_check_image(
+        request: Request,
+        b: Annotated[CheckBackend, Depends(get_backend)],
+        image: Annotated[UploadFile, File()],
+        lang: Annotated[LangCode, Form()] = "en",
+    ) -> CheckResponse:
+        """OCR + check. The image is read into memory, never written to disk."""
+        t0 = time.perf_counter()
+        data = await image.read(MAX_IMAGE_BYTES + 1)
+        await image.close()
+        if len(data) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="too_large")
+        async with request.app.state.slots:
+            try:
+                res = await asyncio.wait_for(
+                    run_in_threadpool(b.check_image, data, lang), settings.image_timeout_seconds
+                )
+            except ImageError as exc:
+                code = 413 if exc.code == "too_large" else 415 if exc.code == "unsupported" else 422
+                raise HTTPException(status_code=code, detail=exc.code) from exc
+            except (TimeoutError, OcrTimeoutError) as exc:
+                ms = round((time.perf_counter() - t0) * 1000)
+                log.warning("check_image.timeout", extra={"ms": ms})
+                raise HTTPException(status_code=504, detail="timeout") from exc
+            finally:
+                del data
+        log.info(
+            "check_image.done",
             extra={
                 "ms": round((time.perf_counter() - t0) * 1000),
                 "statuses": [s.status for s in res.segments],

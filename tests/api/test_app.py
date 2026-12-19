@@ -24,6 +24,17 @@ class StubBackend:
             segments=[SegmentOut(index=0, status="NOT_FOUND")], model=self.model, elapsed_ms=1.0
         )
 
+    def check_image(self, data: bytes, lang: LangCode) -> CheckResponse:
+        from hadith_check.ocr.image import ImageError
+
+        self.calls.append((f"<{len(data)} bytes>", lang))
+        if data.startswith(b"GIF"):
+            raise ImageError("unsupported")
+        time.sleep(self.delay)
+        return CheckResponse(
+            segments=[SegmentOut(index=0, status="NOT_FOUND")], model=self.model, elapsed_ms=1.0
+        )
+
     def hadith(self, key: str, lang: LangCode) -> HadithOut | None:
         if key != "hadith-api:bukhari:1":
             return None
@@ -100,3 +111,24 @@ def test_no_message_text_in_logs(path: str, caplog: pytest.LogCaptureFixture) ->
     assert all(
         secret not in r.getMessage() and secret not in str(r.__dict__) for r in caplog.records
     )
+
+
+def test_check_image_endpoint() -> None:
+    b = StubBackend()
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    with _client(b) as c:
+        r = c.post("/v1/check-image", files={"image": ("x.png", png)}, data={"lang": "ar"})
+        assert r.status_code == 200
+        bad = c.post(
+            "/v1/check-image", files={"image": ("x.gif", b"GIF89a....")}, data={"lang": "ar"}
+        )
+        assert bad.status_code == 415
+        huge = c.post("/v1/check-image", files={"image": ("x.png", b"0" * (5 * 1024 * 1024 + 1))})
+        assert huge.status_code == 413
+    assert b.calls[0] == ("<108 bytes>", "ar")
+
+
+def test_check_image_timeout() -> None:
+    with _client(StubBackend(delay=0.5), image_timeout_seconds=0.05) as c:
+        r = c.post("/v1/check-image", files={"image": ("x.png", b"\x89PNG\r\n\x1a\n")})
+        assert r.status_code == 504

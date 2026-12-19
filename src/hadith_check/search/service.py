@@ -7,7 +7,17 @@ import time
 from sqlalchemy import Engine, text
 
 from hadith_check.core.decision import Thresholds
-from hadith_check.schemas import CheckResponse, HadithOut, LangCode, MatchOut, SegmentOut
+from hadith_check.ocr.engine import OcrEngine
+from hadith_check.ocr.image import decode_image
+from hadith_check.schemas import (
+    MAX_TEXT_CHARS,
+    CheckResponse,
+    HadithOut,
+    LangCode,
+    MatchOut,
+    OcrOut,
+    SegmentOut,
+)
 from hadith_check.search.details import load_hadiths
 from hadith_check.search.pipeline import check
 from hadith_check.search.retriever import HybridRetriever
@@ -17,9 +27,15 @@ __all__ = ["CheckService"]
 
 class CheckService:
     def __init__(
-        self, engine: Engine, retriever: HybridRetriever, thresholds: Thresholds, model: str
+        self,
+        engine: Engine,
+        retriever: HybridRetriever,
+        thresholds: Thresholds,
+        model: str,
+        ocr: OcrEngine | None = None,
     ) -> None:
         self.engine = engine
+        self.ocr = ocr
         self.retriever = retriever
         self.thresholds = thresholds
         self.model = model
@@ -52,6 +68,30 @@ class CheckService:
             model=self.model,
             elapsed_ms=round((time.perf_counter() - t0) * 1000, 1),
         )
+
+    def check_image(self, data: bytes, lang: LangCode) -> CheckResponse:
+        """OCR an image in memory, then check the text read from it.
+
+        Raises ``hadith_check.ocr.image.ImageError`` for rejected images and
+        ``hadith_check.ocr.engine.OcrTimeoutError`` when OCR takes too long.
+        """
+        if self.ocr is None:
+            raise RuntimeError("no OCR engine configured")
+        t0 = time.perf_counter()
+        result = self.ocr.recognize(decode_image(data))
+        ocr = OcrOut(
+            text=result.text[:MAX_TEXT_CHARS],
+            confidence=round(result.confidence, 1),
+            engine=result.engine,
+            langs=result.langs,
+        )
+        if not ocr.text.strip():
+            ms = round((time.perf_counter() - t0) * 1000, 1)
+            return CheckResponse(segments=[], model=self.model, elapsed_ms=ms, ocr=ocr)
+        resp = self.check(ocr.text, lang)
+        resp.ocr = ocr
+        resp.elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
+        return resp
 
     def ready(self) -> bool:
         """True when the index for this model is loaded."""
