@@ -63,6 +63,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/**" = ["S101", "S105", "S311"]
 # Seeded pseudo-random noise for reproducible test sets, not cryptography.
 "src/hadith_check/evaluation/**" = ["S311"]
+"scripts/loadtest.py" = ["S311"]
 # Kaggle notebook cells run shell tools and import mid-notebook by design.
 "notebooks/**" = ["S603", "S607", "E402", "F821", "E501"]
 
