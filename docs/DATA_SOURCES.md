@@ -12,6 +12,9 @@ project owner approves it.
 
 ## In use (v0.1)
 
+Both v0.1 sources are ingested by `make ingest`: 40,094 hadiths, 146,849 text rows and
+75,776 grade rows.
+
 ### fawazahmed0/hadith-api
 
 | | |
@@ -59,22 +62,57 @@ Notes from the data audit:
 - The Turkish texts sometimes include a trailing editorial note such as
   "Diğer tahric: ...". It is part of the source text and is shown as is.
 
-## Pending
-
 ### HadeethEnc — Encyclopedia of Translated Prophetic Hadiths
 
 | | |
 |---|---|
 | Homepage | https://hadeethenc.com/ |
-| Languages | Arabic, Turkish, English (and more) |
-| Status | **Approved for v0.1 by the owner; terms review pending** |
+| Terms | "Terms and Policies" on https://hadeethenc.com/en/home (read 2026-12-19) |
+| Versions | Arabic `v1.8.0` (2026-10-14), Turkish `v1.71.0` (2026-09-20), English `v1.25.0` (2026-05-10) |
+| Fetched from | `https://hadeethenc.com/downloads/csv/HadeethEnc.com_<lang>-v<version>.csv` |
+| Manifest | `src/hadith_check/ingest/manifests/hadeethenc.json` (3 files, ~31 MB) |
+| Status | **Ingested** (M1): 3,582 hadiths, 8,060 texts (AR 3,582, TR 2,150, EN 2,328) |
 
-Requirements already known from the project brief: do not modify the text, credit
-HadeethEnc visibly, and mention the version number. The terms page has not been read yet
-because `hadeethenc.com` is not reachable from the development environment. Before
-ingesting, record here: the exact terms text (link + date read), whether bulk download
-via its API is allowed, the version identifier to cite, and how gradings are attributed.
-If the terms are unclear for this use, ask the owner.
+Terms, verbatim from the site (downloading the files indicates acceptance):
+
+> Contents of the translations can be downloaded and republished under the following terms:
+> 1. No modification, addition, or deletion of the content.
+> 2. Clearly refer to the publisher and source (HadeethEnc.com).
+> 3. Mention the version number when republishing the translation.
+> 4. Keep the translation version information inside the document.
+> 5. Notify the source (HadeethEnc.com) of any note on the translation.
+> 6. Update translations according to the latest version issued by the source.
+> 7. Do not include inappropriate advertisements when displaying the content.
+
+How we comply:
+1. Texts, grades and takhrij lines are stored and shown verbatim. Normalized search fields
+   are internal and never shown.
+2. Every reply that shows HadeethEnc content credits "HadeethEnc.com" with a link to the
+   hadith's page; `/sources` credits it too.
+3. and 4. Every text and grade row stores the version read from the file's own header
+   (e.g. `v1.71.0`), and replies show it next to the credit.
+5. Translation issues reported to us are forwarded to HadeethEnc (see `CONTRIBUTING.md`, M6).
+6. `make check-updates` asks HadeethEnc's version checker. A weekly workflow
+   (`.github/workflows/data-updates.yml`) fails when a newer version exists. Then re-run
+   `scripts/pin_hadeethenc.py` and `make ingest`.
+7. The bot shows no advertisements at all.
+
+Only the fields we use are stored: `hadith_text`, `grade`, `takhrij`, `link` (with
+`id`). The explanations, benefits and word meanings are not stored.
+
+Grading: each entry has one grade published by HadeethEnc itself. No individual grader
+is named, so the grader is recorded as "HadeethEnc.com" (see `RELIGIOUS_REVIEW.md`, Q7).
+Some grade texts name a scholar inside them (e.g. "قال النووي: حديث حسن"); they are kept
+verbatim.
+
+Open point for the owner: the brief asks to trim long texts with "…" and link to the full
+text. For HadeethEnc, term 1 forbids deletion. **Until you decide, HadeethEnc texts are
+always shown in full**. Telegram allows 4,096 characters per message; 50 HadeethEnc
+texts are longer than 3,500 characters (the longest is 18,208), so those are sent as
+several consecutive messages, never cut.
+
+Linking: 1,329 HadeethEnc entries have exactly the same normalized Arabic matn as a
+hadith-api entry and share its `cluster_id`. Near-duplicates are left to retrieval (M2).
 
 ## Later (each needs a license review here and the owner's approval)
 

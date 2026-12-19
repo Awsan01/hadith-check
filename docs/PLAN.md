@@ -16,8 +16,8 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 ## M1 — Data ingestion
 - [x] Pinned downloaders with SHA-256 checksums → `data/raw/`
 - [x] hadith-api loader (ara, ara-nodiacritics, tur, eng editions)
-- [ ] HadeethEnc loader (AR/TR/EN); terms reviewed in `docs/DATA_SOURCES.md`
-      (blocked: `hadeethenc.com` not reachable from the dev environment)
+- [x] HadeethEnc loader (AR/TR/EN); terms reviewed in `docs/DATA_SOURCES.md`
+- [x] HadeethEnc version check (`make check-updates`, weekly workflow)
 - [x] Provenance model on every record
 - [x] Arabic normalizer (diacritics, tatweel, alef/hamza, ى/ة, digits, honorifics)
 - [x] isnad/matn split (heuristic; method recorded per row)
