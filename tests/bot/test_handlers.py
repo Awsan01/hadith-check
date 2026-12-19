@@ -14,19 +14,40 @@ from aiogram.types import Message
 
 from hadith_check.bot import handlers as h
 from hadith_check.bot.__main__ import source_versions
-from hadith_check.bot.client import ApiClient, ApiTimeoutError, ApiUnavailableError
+from hadith_check.bot.client import (
+    ApiClient,
+    ApiTimeoutError,
+    ApiUnavailableError,
+    ImageRejectedError,
+)
 from hadith_check.bot.i18n import I18n
 from hadith_check.bot.state import LanguagePrefs, RateLimiter
-from hadith_check.schemas import CheckResponse, HadithOut, SegmentOut
+from hadith_check.schemas import CheckResponse, HadithOut, OcrOut, SegmentOut
 
 SECRET_TEXT = "PRIVATE-MESSAGE-CONTENT-XYZ"
 
 
 class FakeApi:
-    def __init__(self, exc: Exception | None = None) -> None:
+    def __init__(
+        self,
+        exc: Exception | None = None,
+        image_exc: Exception | None = None,
+        ocr_text: str = "نص مقروء",
+    ) -> None:
         self.exc = exc
+        self.image_exc = image_exc
+        self.ocr_text = ocr_text
         self.checks: list[tuple[str, str]] = []
+        self.images: list[tuple[int, str]] = []
         self.lookups: list[tuple[str, str]] = []
+
+    async def check_image(self, data: bytes, lang: str) -> CheckResponse:
+        self.images.append((len(data), lang))
+        if self.image_exc:
+            raise self.image_exc
+        ocr = OcrOut(text=self.ocr_text, confidence=80.0, engine="t", langs="ara")
+        segs = [SegmentOut(index=0, status="NOT_FOUND")] if self.ocr_text else []
+        return CheckResponse(segments=segs, model="m", elapsed_ms=1.0, ocr=ocr)
 
     async def check(self, text: str, lang: str) -> CheckResponse:
         self.checks.append((text, lang))
@@ -139,13 +160,66 @@ async def test_too_long_and_empty() -> None:
     assert deps.api.checks == []  # type: ignore[attr-defined]
 
 
-async def test_photo_with_caption_is_checked_without_caption_explained() -> None:
+def _photo(size: int = 1000) -> SimpleNamespace:
+    return SimpleNamespace(file_id="f", file_size=size)
+
+
+async def test_photo_with_caption_is_checked_as_text() -> None:
     deps = _deps()
-    await h.on_private_photo(_message(caption="متن الحديث هنا", photo=[object()]), deps)
+    m = _message(caption="متن الحديث هنا", photo=[_photo()])
+    m.document = None
+    await h.on_private_image(m, deps)
     assert deps.api.checks == [("متن الحديث هنا", "tr")]  # type: ignore[attr-defined]
-    m = _message(photo=[object()], lang="ar")
-    await h.on_private_photo(m, deps)
-    assert _answers(m) == [I18n("ar").t("error.image_soon")]
+    assert deps.api.images == []  # type: ignore[attr-defined]
+
+
+async def test_photo_without_caption_goes_through_ocr_in_memory() -> None:
+    deps = _deps()
+    m = _message(photo=[_photo(10), _photo(2000)], lang="ar")
+    m.document = None
+
+    async def download(file: object, destination: Any) -> None:
+        assert file is m.photo[-1]  # the largest size
+        destination.write(b"\x89PNG fake bytes")
+
+    m.bot.download = AsyncMock(side_effect=download)
+    await h.on_private_image(m, deps)
+    assert deps.api.images == [(len(b"\x89PNG fake bytes"), "ar")]  # type: ignore[attr-defined]
+    texts = _answers(m)
+    assert I18n("ar").t("ocr.read") in texts[0]
+    assert I18n("ar").t("safety.not_fatwa") in texts[-1]
+
+
+async def test_oversized_or_rejected_images() -> None:
+    deps = _deps()
+    m = _message(photo=[_photo(6 * 1024 * 1024)], lang="en")
+    m.document = None
+    await h.on_private_image(m, deps)
+    assert _answers(m) == [I18n("en").t("error.image_invalid", max_mb=5)]
+    assert deps.api.images == []  # type: ignore[attr-defined]
+    deps2 = _deps(FakeApi(image_exc=ImageRejectedError("415")))
+    m2 = _message(photo=[_photo()], lang="en")
+    m2.document = None
+    m2.bot.download = AsyncMock()
+    await h.on_private_image(m2, deps2)
+    assert _answers(m2) == [I18n("en").t("error.image_invalid", max_mb=5)]
+
+
+async def test_non_image_document_is_refused() -> None:
+    m = _message(lang="tr")
+    m.photo = None
+    m.document = SimpleNamespace(mime_type="application/pdf", file_size=10)
+    await h.on_private_image(m, _deps())
+    assert _answers(m) == [I18n("tr").t("error.image_invalid", max_mb=5)]
+
+
+async def test_ocr_found_no_text() -> None:
+    deps = _deps(FakeApi(ocr_text=""))
+    m = _message(photo=[_photo()], lang="tr")
+    m.document = None
+    m.bot.download = AsyncMock()
+    await h.on_private_image(m, deps)
+    assert _answers(m) == [I18n("tr").t("ocr.no_text")]
 
 
 async def test_group_check_needs_reply_and_uses_replied_text() -> None:
@@ -157,10 +231,11 @@ async def test_group_check_needs_reply_and_uses_replied_text() -> None:
     m2 = _message("/check", chat="supergroup", lang="en", reply_to=target)
     await h.cmd_check(m2, deps)
     assert deps.api.checks == [("Actions are judged by intentions", "en")]  # type: ignore[attr-defined]
-    photo = SimpleNamespace(text=None, caption=None, photo=[object()])
+    photo = SimpleNamespace(text=None, caption=None, photo=[_photo()], document=None)
     m3 = _message("/check", chat="group", lang="en", reply_to=photo)
+    m3.bot.download = AsyncMock()
     await h.cmd_check(m3, deps)
-    m3.reply.assert_awaited_once_with(I18n("en").t("error.image_soon"))
+    assert deps.api.images == [(0, "en")]  # type: ignore[attr-defined]
 
 
 async def test_lang_callback_sets_preference_in_memory() -> None:

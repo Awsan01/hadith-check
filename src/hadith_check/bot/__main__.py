@@ -48,6 +48,7 @@ async def run() -> int:
         s.api_url,
         s.api_token.get_secret_value() if s.api_token else None,
         timeout=s.text_timeout_seconds,
+        image_timeout=s.image_timeout_seconds,
     )
     deps = BotDeps(
         api=api,

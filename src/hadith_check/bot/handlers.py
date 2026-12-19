@@ -6,6 +6,7 @@ event names, timings, a salted hash of the user id and match statuses.
 
 from __future__ import annotations
 
+import io
 import logging
 import time
 from dataclasses import dataclass
@@ -16,18 +17,20 @@ from aiogram.enums import ChatAction, ChatType, ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     CallbackQuery,
+    Document,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     LinkPreviewOptions,
     Message,
+    PhotoSize,
 )
 
-from hadith_check.bot.client import ApiTimeoutError, ApiUnavailableError
+from hadith_check.bot.client import ApiTimeoutError, ApiUnavailableError, ImageRejectedError
 from hadith_check.bot.format import format_check, format_share
 from hadith_check.bot.i18n import LANGS, I18n, lang_from_telegram
 from hadith_check.bot.state import LanguagePrefs, RateLimiter
 from hadith_check.logs import hash_user
-from hadith_check.schemas import MAX_TEXT_CHARS, CheckResponse, HadithOut
+from hadith_check.schemas import MAX_IMAGE_BYTES, MAX_TEXT_CHARS, CheckResponse, HadithOut
 
 __all__ = ["BotDeps", "router"]
 
@@ -40,6 +43,7 @@ LANG_NAMES = {"ar": "العربية", "tr": "Türkçe", "en": "English"}
 
 class CheckApi(Protocol):
     async def check(self, text: str, lang: str) -> CheckResponse: ...
+    async def check_image(self, data: bytes, lang: str) -> CheckResponse: ...
     async def hadith(self, key: str, lang: str) -> HadithOut | None: ...
 
 
@@ -171,13 +175,48 @@ async def cb_share(query: CallbackQuery, deps: BotDeps) -> None:
 
 # --- checks -----------------------------------------------------------------------
 
+ImageFile = PhotoSize | Document
+
+
+def _ms(t0: float) -> int:
+    return round((time.perf_counter() - t0) * 1000)
+
+
+async def _admit(message: Message, deps: BotDeps, i: I18n, ukey: str) -> bool:
+    if deps.limiter.allow(ukey):
+        return True
+    log.info("check.rate_limited", extra={"user": ukey, "chat_type": message.chat.type})
+    await message.answer(i.t("error.rate_limited", limit=deps.limiter.limit))
+    return False
+
+
+async def _send_result(
+    message: Message, resp: CheckResponse, i: I18n, ukey: str, t0: float, kind: str
+) -> None:
+    for reply in format_check(resp, i):
+        await message.answer(
+            reply.text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=_keyboard(i, reply.share),
+            link_preview_options=NO_PREVIEW,
+        )
+    log.info(
+        kind,
+        extra={
+            "user": ukey,
+            "ms": _ms(t0),
+            "lang": i.lang,
+            "chat_type": message.chat.type,
+            "statuses": [s.status for s in resp.segments],
+        },
+    )
+
 
 async def run_check(message: Message, text: str, deps: BotDeps) -> None:
     """Check ``text`` and reply to ``message``. Shared by private chats and /check."""
     user = message.from_user
     i = _i18n(deps, user)
     ukey = _user_key(deps, user.id if user else None)
-    chat_type = message.chat.type
     text = text.strip()
     if not text:
         await message.answer(i.t("error.empty"))
@@ -185,9 +224,7 @@ async def run_check(message: Message, text: str, deps: BotDeps) -> None:
     if len(text) > MAX_TEXT_CHARS:
         await message.answer(i.t("error.too_long", max_chars=MAX_TEXT_CHARS))
         return
-    if not deps.limiter.allow(ukey):
-        log.info("check.rate_limited", extra={"user": ukey, "chat_type": chat_type})
-        await message.answer(i.t("error.rate_limited", limit=deps.limiter.limit))
+    if not await _admit(message, deps, i, ukey):
         return
     t0 = time.perf_counter()
     if message.bot is not None:
@@ -202,27 +239,57 @@ async def run_check(message: Message, text: str, deps: BotDeps) -> None:
         log.warning("check.unavailable", extra={"user": ukey, "ms": _ms(t0)})
         await message.answer(i.t("error.unavailable"))
         return
-    for reply in format_check(resp, i):
-        await message.answer(
-            reply.text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=_keyboard(i, reply.share),
-            link_preview_options=NO_PREVIEW,
-        )
-    log.info(
-        "check",
-        extra={
-            "user": ukey,
-            "ms": _ms(t0),
-            "lang": i.lang,
-            "chat_type": chat_type,
-            "statuses": [s.status for s in resp.segments],
-        },
-    )
+    await _send_result(message, resp, i, ukey, t0, "check")
 
 
-def _ms(t0: float) -> int:
-    return round((time.perf_counter() - t0) * 1000)
+async def run_image_check(message: Message, image: ImageFile, deps: BotDeps) -> None:
+    """OCR an image and check the text read from it. The image is downloaded into
+    memory, sent to the API and discarded; it is never written to disk."""
+    user = message.from_user
+    i = _i18n(deps, user)
+    ukey = _user_key(deps, user.id if user else None)
+    invalid = i.t("error.image_invalid", max_mb=MAX_IMAGE_BYTES // (1024 * 1024))
+    if image.file_size is not None and image.file_size > MAX_IMAGE_BYTES:
+        await message.answer(invalid)
+        return
+    if not await _admit(message, deps, i, ukey):
+        return
+    t0 = time.perf_counter()
+    bot = message.bot
+    if bot is None:
+        return
+    await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+    buf = io.BytesIO()
+    try:
+        await bot.download(image, destination=buf)
+        data = buf.getvalue()
+    finally:
+        buf.close()
+    try:
+        resp = await deps.api.check_image(data, i.lang)
+    except ImageRejectedError:
+        await message.answer(invalid)
+        return
+    except ApiTimeoutError:
+        log.warning("check_image.timeout", extra={"user": ukey, "ms": _ms(t0)})
+        await message.answer(i.t("error.timeout"))
+        return
+    except ApiUnavailableError:
+        log.warning("check_image.unavailable", extra={"user": ukey, "ms": _ms(t0)})
+        await message.answer(i.t("error.unavailable"))
+        return
+    finally:
+        del data
+    await _send_result(message, resp, i, ukey, t0, "check_image")
+
+
+def _image_of(message: Message) -> ImageFile | None:
+    if message.photo:
+        return message.photo[-1]  # largest size
+    doc = message.document
+    if doc is not None and (doc.mime_type or "").startswith("image/"):
+        return doc
+    return None
 
 
 @router.message(Command("check"))
@@ -234,9 +301,11 @@ async def cmd_check(message: Message, deps: BotDeps) -> None:
         await message.reply(i.t("group.reply_needed"))
         return
     text = target.text or target.caption or ""
-    if not text and target.photo:
-        await message.reply(i.t("error.image_soon"))
-        return
+    if not text:
+        image = _image_of(target)
+        if image is not None:
+            await run_image_check(message, image, deps)
+            return
     await run_check(message, text, deps)
 
 
@@ -245,17 +314,22 @@ async def on_private_text(message: Message, deps: BotDeps) -> None:
     await run_check(message, message.text or "", deps)
 
 
-@router.message(F.chat.type == ChatType.PRIVATE, F.photo)
-async def on_private_photo(message: Message, deps: BotDeps) -> None:
+@router.message(F.chat.type == ChatType.PRIVATE, F.photo | F.document)
+async def on_private_image(message: Message, deps: BotDeps) -> None:
+    """A caption is checked as text (more reliable than OCR); otherwise OCR."""
     if message.caption:
         await run_check(message, message.caption, deps)
         return
-    # OCR arrives in M4; until then ask for the text.
-    await message.answer(_i18n(deps, message.from_user).t("error.image_soon"))
+    image = _image_of(message)
+    if image is None:  # a non-image file
+        i = _i18n(deps, message.from_user)
+        await message.answer(i.t("error.image_invalid", max_mb=MAX_IMAGE_BYTES // (1024 * 1024)))
+        return
+    await run_image_check(message, image, deps)
 
 
 @router.message(F.chat.type == ChatType.PRIVATE)
 async def on_private_other(message: Message, deps: BotDeps) -> None:
-    """Stickers, voice notes, files...: explain what the bot can check."""
+    """Stickers, voice notes...: explain what the bot can check."""
     i = _i18n(deps, message.from_user)
     await message.answer(i.t("help", max_chars=MAX_TEXT_CHARS))

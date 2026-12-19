@@ -208,10 +208,18 @@ def _pack(blocks: list[str], i: I18n, limit: int = MAX_MESSAGE) -> list[str]:
     return messages
 
 
+OCR_PREVIEW_CHARS = 300
+
+
 def format_check(resp: CheckResponse, i18n: I18n) -> list[Reply]:
     """All reply messages for a check, in order; the last one of each segment gets the
     Share button."""
     out: list[Reply] = []
+    if resp.ocr is not None:
+        if not resp.segments:
+            return [Reply(_e(i18n.t("ocr.no_text")))]
+        preview, _ = _trim(" ".join(resp.ocr.text.split()), OCR_PREVIEW_CHARS)
+        out.append(Reply(f"<i>{_e(i18n.t('ocr.read'))}</i>\n{_e(preview)}"))
     total = len(resp.segments)
     for seg in resp.segments:
         msgs = _pack(_segment_blocks(seg, total, i18n), i18n)
