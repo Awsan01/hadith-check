@@ -50,9 +50,14 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [ ] Rendered-image OCR eval set and report
 
 ## M5 — Production hardening
-- [ ] Multi-arch non-root images; compose (bot, api, worker, postgres, redis, caddy?)
-- [ ] arq worker queue; health checks; JSON logs; metrics
-- [ ] CodeQL, Dependabot, release workflow; load test
+- [x] Multi-arch non-root image (Ubuntu 24.04, CPU torch, Tesseract); compose with
+      postgres, redis, migrate, worker, api, bot, caddy (webhook), cli (tools)
+- [x] arq worker queue (Redis without persistence, results deleted on read)
+- [x] Health checks, `/metrics`, JSON logs, uptime heartbeat, webhook mode
+- [x] Least-privilege DB roles (owner vs read-only runtime), read-only containers
+- [x] CI Docker build + smoke test; release workflow (GHCR, multi-arch); CodeQL;
+      Dependabot (uv, docker, compose, actions)
+- [ ] Load test against the full stack (needs the built index)
 
 ## M6 — Live
 - [ ] `deploy/bootstrap.sh`, deploy workflow, smoke test, `docs/RUNBOOK.md`

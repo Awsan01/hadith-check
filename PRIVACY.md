@@ -16,9 +16,17 @@ By default we store **none** of the following:
 - your Telegram user ID, name, username or phone number;
 - the chats or groups you use the bot in.
 
-Your message is processed in memory to search the hadith collections, then
-discarded. (Image checks, when they arrive, will work the same way: processed in
-memory and discarded.)
+Your message or image is processed in memory to search the hadith collections, then
+discarded:
+
+- On its way from the bot to the search worker, it passes through an in-memory queue
+  (Redis) that is configured **without persistence**, so it is never written to disk.
+  The queued job is removed as soon as a worker picks it up, and the result is deleted
+  as soon as it has been read (at most 10 seconds later).
+- Images are read by the OCR program through a temporary file on a RAM-only file system
+  (`tmpfs`), which is deleted right after reading.
+- When the bot reads text from an image, it shows that text back to you so that you can
+  see what was searched. It is not kept.
 
 ## What our logs contain
 

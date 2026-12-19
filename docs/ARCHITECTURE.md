@@ -76,6 +76,36 @@ chunk, so not tied to database ids) + `index-import` (COPY into `text_chunks`, t
 rebuild the HNSW indexes). `notebooks/build_index_kaggle.ipynb` produces the same shards
 on a free Kaggle GPU; the server then only downloads and imports them.
 
+## Deployment (`deploy/compose.yaml`)
+
+One multi-arch image (linux/amd64, linux/arm64; Ubuntu 24.04, Python 3.12, CPU-only
+PyTorch, Tesseract ara/tur/eng; non-root uid 10001) runs every service:
+
+| service | role | network |
+|---|---|---|
+| postgres | pgvector 0.8.1 on PostgreSQL 16, `en_US.UTF-8` locale | internal |
+| redis | job queue, **no persistence** (`--save "" --appendonly no`) | internal |
+| migrate | `alembic upgrade head` as the schema owner, then exits | internal |
+| worker | arq worker: model + OCR; runs checks; offline (`HF_HUB_OFFLINE=1`) | internal |
+| api | FastAPI: `/healthz`, `/readyz`, `/metrics`, `/v1/*`; enqueues checks | internal |
+| bot | aiogram; long polling, or webhook behind Caddy when `DOMAIN` is set | internal + egress |
+| caddy | HTTPS reverse proxy, profile `webhook` only | internal + egress |
+| cli | one-off ingestion, model download, index import, profile `tools` | internal + egress |
+
+Hardening: read-only root file systems, `/tmp` on tmpfs (OCR temp images stay in RAM),
+`no-new-privileges`, all capabilities dropped, health checks and restart policies,
+log rotation. The `internal` network has no internet access.
+
+Database roles: the superuser only creates the extensions and two roles at first start
+(`deploy/postgres/`). `hadith_owner` owns the schema (migrations, ingestion, index
+import). `hadith_app`, used by the API and the worker, can only `SELECT`.
+
+Observability: JSON logs without message content; `/healthz` (process up), `/readyz`
+(index loaded and a worker heartbeat in Redis); `/metrics` (Prometheus): segments per
+kind and status, requests per outcome, latency histogram. With long polling there is no
+public URL to probe, so the API can ping an external uptime monitor (`HEARTBEAT_URL`,
+for example a free healthchecks.io check) every 5 minutes while it is ready.
+
 ## Models
 
 | model | license | use |
