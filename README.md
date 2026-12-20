@@ -3,7 +3,8 @@
 [![CI](https://github.com/Awsan01/hadith-check/actions/workflows/ci.yml/badge.svg)](https://github.com/Awsan01/hadith-check/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-> **Status:** early development (v0.1 in progress). The bot is not live yet.
+> **Status:** v0.1 in progress. The bot is not live yet.
+> Website: https://awsan01.github.io/hadith-check/ · Bot: [@hadithcheck](https://t.me/hadithcheck)
 
 An open-source Telegram bot (`@hadithcheck`) that checks hadiths people forward.
 Send it a message or a screenshot in Arabic, Turkish or English. It searches trusted
@@ -37,6 +38,22 @@ gelmez; bir âlime danışın. *Bu bir arama sonucudur, fetva değildir.*
 
 ---
 
+## How it works
+
+1. A message (or the text read from a screenshot by Tesseract OCR) is split into
+   possible hadith segments.
+2. Each segment is searched three ways: by meaning (bge-m3 dense vectors), by rare words
+   (bge-m3 sparse weights) and by spelling (character trigrams). The rankings are fused.
+3. A decision calibrated on a held-out dev set says **FOUND** (one clear match),
+   **CLOSEST** (possible matches; please compare) or **NOT_FOUND**.
+4. The reply shows the source text verbatim, every grading with its grader, a credited
+   published translation, links, and the safety lines.
+
+More: [architecture](docs/ARCHITECTURE.md) · [data sources](docs/DATA_SOURCES.md) ·
+[evaluation reports](eval/reports/) · [privacy](PRIVACY.md) ·
+[open questions for scholars](docs/RELIGIOUS_REVIEW.md) · [runbook](docs/RUNBOOK.md) ·
+[roadmap](docs/PLAN.md)
+
 ## Development
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
@@ -57,13 +74,23 @@ uv run python -m hadith_check.api    # internal API on :8000
 uv run python -m hadith_check.bot    # Telegram bot (long polling)
 ```
 
-See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
+Production runs with Docker Compose (`deploy/`); see the [runbook](docs/RUNBOOK.md).
+Contributions are welcome: please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
-## Data sources
+## Data sources and credits
 
-v0.1 uses [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (Unlicense)
-and [HadeethEnc](https://hadeethenc.com/) (the Encyclopedia of Translated Prophetic
-Hadiths). Details and credits will be in `docs/DATA_SOURCES.md`.
+- [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (Unlicense), pinned
+  to a commit: the six books, Muwatta Malik and three forty-hadith collections.
+- [HadeethEnc.com](https://hadeethenc.com/), the Encyclopedia of Translated Prophetic
+  Hadiths (Arabic, Turkish, English), shown unmodified with its version.
+- Search model: [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (MIT). OCR:
+  [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0).
+
+Details, versions and terms: [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+
+## Citing
+
+See [`CITATION.cff`](CITATION.cff).
 
 ## License
 

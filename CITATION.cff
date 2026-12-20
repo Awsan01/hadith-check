@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Hadith Check or its evaluation harness in research, please cite it as below."
+title: "Hadith Check: retrieval-only verification of forwarded hadiths in Arabic, Turkish and English"
+type: software
+authors:
+  - family-names: Khaled
+    given-names: Awsan A. H.
+repository-code: "https://github.com/Awsan01/hadith-check"
+url: "https://awsan01.github.io/hadith-check/"
+license: Apache-2.0
+keywords:
+  - hadith
+  - information retrieval
+  - Arabic NLP
+  - Turkish
+  - misinformation
+  - OCR
+abstract: >-
+  An open-source Telegram bot that checks forwarded hadiths against trusted collections.
+  It retrieves and never generates: hybrid dense, sparse and character-trigram search
+  over verified sources, with decision thresholds calibrated for FOUND precision,
+  verbatim display of texts and gradings, and a research-grade evaluation harness.
