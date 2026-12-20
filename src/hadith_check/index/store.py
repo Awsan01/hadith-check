@@ -19,10 +19,6 @@ _HNSW = {
         "CREATE INDEX ix_text_chunks_dense_hnsw ON text_chunks "
         "USING hnsw (dense vector_cosine_ops) WITH (m = 16, ef_construction = 64)"
     ),
-    "ix_text_chunks_sparse_hnsw": (
-        "CREATE INDEX ix_text_chunks_sparse_hnsw ON text_chunks "
-        "USING hnsw (sparse sparsevec_ip_ops) WITH (m = 16, ef_construction = 64)"
-    ),
 }
 
 
@@ -61,6 +57,7 @@ def import_shards(
         conn.execute(text("SET LOCAL maintenance_work_mem = '1GB'"))
         for name in _HNSW:
             conn.execute(text(f"DROP INDEX IF EXISTS {name}"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_text_chunks_sparse_hnsw"))  # pre-0004
         conn.execute(text("DELETE FROM text_chunks WHERE model = :m"), {"m": model})
 
         raw = conn.connection.dbapi_connection

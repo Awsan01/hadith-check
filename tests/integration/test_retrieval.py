@@ -38,7 +38,8 @@ def test_hnsw_indexes_rebuilt_after_import(engine: Engine) -> None:
                 text("SELECT indexname FROM pg_indexes WHERE tablename = 'text_chunks'")
             ).scalars()
         )
-    assert {"ix_text_chunks_dense_hnsw", "ix_text_chunks_sparse_hnsw"} <= names
+    assert "ix_text_chunks_dense_hnsw" in names
+    assert "ix_text_chunks_sparse_hnsw" not in names  # exact scan, see migration 0004
 
 
 def test_exact_arabic_query_ranks_gold_first(engine: Engine) -> None:

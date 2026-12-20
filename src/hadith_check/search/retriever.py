@@ -11,18 +11,20 @@ from typing import Protocol
 
 import numpy as np
 from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import DBAPIError
 
 from hadith_check.core.decision import Candidate
 from hadith_check.core.fusion import rrf
 from hadith_check.core.normalize import normalize
-from hadith_check.core.text import detect_lang, embedding_text
+from hadith_check.core.text import detect_lang, embedding_text, is_arabic
 from hadith_check.index.store import format_dense, format_sparse
 
 __all__ = ["Encoder", "HybridRetriever", "SearchResult"]
 
 TOP_K = 50
 RERANK_TOP = 10
-TRGM_THRESHOLD = 0.3
+TRGM_THRESHOLD = 0.5
+TRGM_TIMEOUT_MS = 1000
 EF_SEARCH = 100
 
 
@@ -42,6 +44,7 @@ class SearchResult:
 
 @dataclass(frozen=True, slots=True)
 class _Hit:
+    text_id: int
     hadith_id: int
     cluster_id: int
     score: float
@@ -49,7 +52,7 @@ class _Hit:
 
 _DENSE_SQL = text(
     """
-    SELECT t.hadith_id, h.cluster_id, 1 - d.dist AS score
+    SELECT d.text_id, t.hadith_id, h.cluster_id, 1 - d.dist AS score
     FROM (
         SELECT c.text_id, c.dense <=> CAST(:q AS vector) AS dist
         FROM text_chunks c
@@ -62,9 +65,12 @@ _DENSE_SQL = text(
     ORDER BY d.dist
     """
 )
+# Exact scan, no index: HNSW graphs do not work for these very sparse vectors (a query
+# has ~15 non-zero terms out of 250k, so most neighbours share none), and a full scan
+# of the sparse column takes ~20 ms.
 _SPARSE_SQL = text(
     """
-    SELECT t.hadith_id, h.cluster_id, -s.neg_ip AS score
+    SELECT s.text_id, t.hadith_id, h.cluster_id, -s.neg_ip AS score
     FROM (
         SELECT c.text_id, c.sparse <#> CAST(:q AS sparsevec) AS neg_ip
         FROM text_chunks c
@@ -77,9 +83,19 @@ _SPARSE_SQL = text(
     ORDER BY s.neg_ip
     """
 )
+# Trigram word similarity of the query to the texts the other two signals found.
+_RESCORE_SQL = text(
+    """
+    SELECT t.id, t.hadith_id, h.cluster_id, word_similarity(:q, t.matn_search) AS score
+    FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
+    WHERE t.id = ANY(:ids)
+    """
+)
+# Independent trigram retrieval (GIN index), used for Arabic queries, where it is fast
+# and catches partial quotes with typos that the embeddings can miss.
 _TRGM_SQL = text(
     """
-    SELECT t.hadith_id, h.cluster_id, word_similarity(:q, t.matn_search) AS score
+    SELECT t.id, t.hadith_id, h.cluster_id, word_similarity(:q, t.matn_search) AS score
     FROM hadith_texts t
     JOIN hadiths h ON h.id = t.hadith_id
     WHERE t.role IN ('original', 'translation') AND :q <% t.matn_search
@@ -109,7 +125,7 @@ _VOCAB_SQL = text(
 
 def _hits(conn: Connection, sql: object, params: dict[str, object]) -> list[_Hit]:
     rows = conn.execute(sql, params)  # type: ignore[call-overload]
-    return [_Hit(int(r[0]), int(r[1]), float(r[2])) for r in rows]
+    return [_Hit(int(r[0]), int(r[1]), int(r[2]), float(r[3])) for r in rows]
 
 
 class HybridRetriever:
@@ -155,6 +171,30 @@ class HybridRetriever:
             rows = conn.execute(_VOCAB_SQL, {"cid": cluster_id}).scalars()
             return {w for text in rows for w in text.split()}
 
+    @staticmethod
+    def _lexical(
+        conn: Connection, norm: str, arabic: bool, found: list[_Hit], k: int
+    ) -> list[_Hit]:
+        """Trigram signal: re-score every text the embeddings found, and (for Arabic)
+        add an independent trigram retrieval, bounded by a statement timeout so a slow
+        query can never break the latency budget."""
+        if not norm:
+            return []
+        hits = {
+            h.text_id: h
+            for h in _hits(conn, _RESCORE_SQL, {"q": norm, "ids": [h.text_id for h in found]})
+        }
+        if arabic:
+            try:
+                with conn.begin_nested():
+                    conn.execute(text(f"SET LOCAL statement_timeout = {TRGM_TIMEOUT_MS}"))
+                    for h in _hits(conn, _TRGM_SQL, {"q": norm, "k": k}):
+                        hits.setdefault(h.text_id, h)
+                    conn.execute(text("SET LOCAL statement_timeout = 0"))
+            except DBAPIError:
+                pass  # timed out: keep the re-scored list
+        return sorted(hits.values(), key=lambda h: -h.score)
+
     def search(self, query: str, exclude_clusters: Collection[int] = ()) -> SearchResult:
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
@@ -186,7 +226,7 @@ class HybridRetriever:
             )
             timings["sparse"] = (time.perf_counter() - t) * 1000
             t = time.perf_counter()
-            lexical = _hits(conn, _TRGM_SQL, {"q": norm, "k": k}) if norm else []
+            lexical = self._lexical(conn, norm, is_arabic(query), dense + sparse, k)
             timings["lexical"] = (time.perf_counter() - t) * 1000
 
         excluded = set(exclude_clusters)

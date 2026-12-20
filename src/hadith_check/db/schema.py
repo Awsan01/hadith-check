@@ -123,10 +123,4 @@ Index(
     postgresql_with={"m": 16, "ef_construction": 64},
     postgresql_ops={"dense": "vector_cosine_ops"},
 )
-Index(
-    "ix_text_chunks_sparse_hnsw",
-    text_chunks.c.sparse,
-    postgresql_using="hnsw",
-    postgresql_with={"m": 16, "ef_construction": 64},
-    postgresql_ops={"sparse": "sparsevec_ip_ops"},
-)
+# No index on text_chunks.sparse: exact scan (see migration 0004).
