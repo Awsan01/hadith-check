@@ -44,7 +44,9 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
       - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
-    shm_size: 256mb
+    # Building the HNSW index in parallel needs about 1 GB of shared memory
+    # (maintenance_work_mem); tmpfs only uses RAM while an index is being built.
+    shm_size: 2gb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
       interval: 10s
