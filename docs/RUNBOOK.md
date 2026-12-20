@@ -16,6 +16,7 @@ alias dc='docker compose -f compose.yaml'
 |---|---|---|
 | Bot token, database passwords, `API_TOKEN`, `LOG_HASH_SALT`, `WEBHOOK_SECRET` | server only: `/opt/hadith-check/.env` (mode 600) | edit on the server |
 | SSH access for the deploy workflow | GitHub repository secrets | `gh secret set DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
+| Turn the deploy workflow on | GitHub repository variable | `gh variable set DEPLOY_ENABLED --body true` (after the secrets above) |
 
 Secrets are never committed. Generate random values with `openssl rand -hex 32`.
 

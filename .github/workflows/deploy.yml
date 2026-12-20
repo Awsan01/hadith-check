@@ -3,6 +3,7 @@ name: Deploy
 # Deploys a released image to the server over SSH, then runs the smoke test.
 # Runs when a release is published, or manually (choose the image tag).
 #
+# Enable with the repository variable DEPLOY_ENABLED=true once the server exists.
 # Repository secrets (set by the owner, e.g. `gh secret set DEPLOY_HOST`):
 #   DEPLOY_HOST         server address
 #   DEPLOY_USER         the deploy user created by deploy/bootstrap.sh
@@ -28,6 +29,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Off until the owner has a server and has set the secrets above, then the
+    # repository variable DEPLOY_ENABLED=true (gh variable set DEPLOY_ENABLED --body true).
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
