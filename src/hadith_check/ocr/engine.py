@@ -30,6 +30,12 @@ class OcrTimeoutError(CheckTimeoutError):
     pass
 
 
+# Confidence points by which a Latin reading must beat the Arabic one when the script is
+# unknown (0 wrong picks on the 52 ambiguous images of the OCR evaluation set; see
+# eval/reports/README.md).
+LATIN_MARGIN = 20.0
+
+
 @dataclass(frozen=True, slots=True)
 class OcrResult:
     text: str
@@ -99,12 +105,13 @@ class TesseractEngine:
         elif script == "Latin":
             langs = "tur+eng"
         else:
-            # Unknown script (short texts): read with both model sets and keep the more
-            # confident result. The Arabic model turns Latin text into Arabic-looking
-            # letters, so "is the output Arabic?" is not a usable test.
+            # Unknown script (short texts): read with both model sets. The Arabic model
+            # turns Latin text into Arabic-looking letters, so "is the output Arabic?" is
+            # not a usable test. Latin wins only when it is clearly more confident:
+            # Arabic readings of hard fonts are themselves low-confidence.
             ar_text, ar_conf = self._read(pre.image, "ara")
             la_text, la_conf = self._read(pre.image, "tur+eng")
-            if la_conf > ar_conf:
+            if la_conf > ar_conf + LATIN_MARGIN:
                 return OcrResult(la_text, la_conf, self.name, "tur+eng", pre.skew_deg)
             return OcrResult(ar_text, ar_conf, self.name, "ara", pre.skew_deg)
         text, conf = self._read(pre.image, langs)
