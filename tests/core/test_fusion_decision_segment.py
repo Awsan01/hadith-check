@@ -103,3 +103,66 @@ def test_segment_short_message_kept_whole_and_capped() -> None:
     assert segment("") == []
     many = "\n\n".join(f"segment number {i} has words" for i in range(9))
     assert len(segment(many)) == MAX_SEGMENTS
+
+
+def test_features_and_model_decision() -> None:
+    from hadith_check.core.decision import FEATURES, features, probability
+
+    top = Candidate(
+        1,
+        [1],
+        rrf=0.05,
+        dense=0.9,
+        sparse=0.5,
+        lexical=1.0,
+        ranks={"dense": 1, "sparse": 1, "lexical": 2},
+    )
+    other = Candidate(2, [2], rrf=0.03, dense=0.7, sparse=0.2, lexical=0.4)
+    f = features([top, other])
+    assert set(f) == set(FEATURES)
+    assert f["dense_margin"] == pytest.approx(0.2)
+    assert f["lexical_margin"] == pytest.approx(0.6)
+    assert f["agree"] == pytest.approx(2 / 3)
+    assert f["lexical_ties"] == pytest.approx(0.0)
+    assert f["rrf_margin"] == pytest.approx(2.0)
+    assert features([]) == dict.fromkeys(FEATURES, 0.0)
+
+    model = {"bias": -5.0, "lexical_margin": 10.0}
+    assert probability(f, model) > 0.7
+    th = Thresholds(model=model, found_prob=0.7, closest_prob=0.3)
+    d = decide([top, other], th)
+    assert d.status is Status.FOUND
+    assert d.probability is not None
+    weak = Candidate(3, [3], dense=0.5, lexical=0.45)
+    assert (
+        decide([weak, other], Thresholds(model=model, found_prob=0.9, closest_prob=0.01)).status
+        is Status.CLOSEST
+    )
+    assert (
+        decide([weak, other], Thresholds(model=model, found_prob=0.9, closest_prob=0.5)).status
+        is Status.NOT_FOUND
+    )
+
+
+def test_model_thresholds_roundtrip(tmp_path: Path) -> None:
+    th = Thresholds(model={"bias": 0.5, "dense": 2.0}, found_prob=0.8, closest_prob=0.4)
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps(th.to_dict()))
+    assert Thresholds.load(p) == th
+
+
+def test_thresholds_reject_a_non_weight_model(tmp_path: Path) -> None:
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"model": "BAAI/bge-m3@5617a9f6"}))
+    with pytest.raises(ValueError, match="weights"):
+        Thresholds.load(p)
+
+
+def test_installed_thresholds_are_a_usable_model() -> None:
+    from hadith_check.core.decision import FEATURES
+    from hadith_check.search.pipeline import default_thresholds
+
+    th = default_thresholds()
+    assert th.model is not None
+    assert set(th.model) == {*FEATURES, "bias"}
+    assert 0 < th.closest_prob <= th.found_prob < 1
