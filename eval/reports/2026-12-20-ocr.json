@@ -1,0 +1,2686 @@
+{
+  "date": "2026-12-20T02:10:14+00:00",
+  "commit": "b8b3f21",
+  "model": "BAAI/bge-m3@5617a9f6",
+  "ocr_engine": "tesseract 5.3.4",
+  "items": 240,
+  "environment": {
+    "cpus_visible": 4,
+    "torch_threads": 2
+  },
+  "thresholds": {
+    "found_lexical": 0.8,
+    "found_dense": 0.85,
+    "found_margin": 0.05,
+    "closest_dense": 0.7,
+    "closest_lexical": 0.5,
+    "max_closest": 3,
+    "model": {
+      "dense": 1.479275,
+      "sparse": -0.460348,
+      "lexical": 6.076917,
+      "dense_margin": 0.191061,
+      "sparse_margin": -0.775178,
+      "lexical_margin": 5.949838,
+      "agree": 2.387062,
+      "lexical_ties": -1.428892,
+      "rrf_margin": 0.587267,
+      "bias": -6.351718
+    },
+    "found_prob": 0.7209,
+    "closest_prob": 0.4662
+  },
+  "gate_latency_p95_image_ms": {
+    "value": 2077.985986549811,
+    "threshold": 8000.0,
+    "pass": true
+  },
+  "cer": {
+    "all": {
+      "n": 240.0,
+      "cer_mean": 0.16361300962003764,
+      "cer_median": 0.008256196385583019,
+      "ocr_ms_p50": 406.72734299914737,
+      "ocr_ms_p95": 1169.0050245992097
+    },
+    "lang=ar": {
+      "n": 140.0,
+      "cer_mean": 0.2791768435977479,
+      "cer_median": 0.13922518159806296,
+      "ocr_ms_p50": 277.3224644997754,
+      "ocr_ms_p95": 758.8253485990208
+    },
+    "lang=en": {
+      "n": 50.0,
+      "cer_mean": 0.00228174451760261,
+      "cer_median": 0.0,
+      "ocr_ms_p50": 628.8036195001041,
+      "ocr_ms_p95": 1326.127724449816
+    },
+    "lang=tr": {
+      "n": 50.0,
+      "cer_mean": 0.0013655395848839308,
+      "cer_median": 0.0,
+      "ocr_ms_p50": 749.7141224994266,
+      "ocr_ms_p95": 1201.9746101006604
+    },
+    "font=amiri": {
+      "n": 35.0,
+      "cer_mean": 0.46122533340684685,
+      "cer_median": 0.46875,
+      "ocr_ms_p50": 319.8689660002856,
+      "ocr_ms_p95": 794.5349093997719
+    },
+    "font=dejavu": {
+      "n": 43.0,
+      "cer_mean": 0.0020295323697487665,
+      "cer_median": 0.0,
+      "ocr_ms_p50": 631.5924760001508,
+      "ocr_ms_p95": 1193.3922931009874
+    },
+    "font=kacst-one": {
+      "n": 27.0,
+      "cer_mean": 0.4410834058197758,
+      "cer_median": 0.43103448275862066,
+      "ocr_ms_p50": 276.3726619996305,
+      "ocr_ms_p95": 769.5510280000235
+    },
+    "font=noto-naskh": {
+      "n": 39.0,
+      "cer_mean": 0.10624680397518449,
+      "cer_median": 0.038461538461538464,
+      "ocr_ms_p50": 215.31484800107137,
+      "ocr_ms_p95": 606.9589043991075
+    },
+    "font=noto-sans": {
+      "n": 66.0,
+      "cer_mean": 0.10480751810233424,
+      "cer_median": 0.001901740517301158,
+      "ocr_ms_p50": 352.31925600055547,
+      "ocr_ms_p95": 1179.3979469989608
+    },
+    "font=noto-serif": {
+      "n": 30.0,
+      "cer_mean": 0.0022264080249997714,
+      "cer_median": 0.0,
+      "ocr_ms_p50": 869.4050100011737,
+      "ocr_ms_p95": 1291.4168585002697
+    },
+    "dark=False": {
+      "n": 190.0,
+      "cer_mean": 0.18147214714577967,
+      "cer_median": 0.018137694661053985,
+      "ocr_ms_p50": 398.5018465000394,
+      "ocr_ms_p95": 1156.3371738001474
+    },
+    "dark=True": {
+      "n": 50.0,
+      "cer_mean": 0.09574828702221785,
+      "cer_median": 0.0016366612111292963,
+      "ocr_ms_p50": 481.2641415001053,
+      "ocr_ms_p95": 1177.2103610489467
+    },
+    "rotated=False": {
+      "n": 123.0,
+      "cer_mean": 0.16398917017844789,
+      "cer_median": 0.007151370679380214,
+      "ocr_ms_p50": 384.61180699960096,
+      "ocr_ms_p95": 1167.2036090994877
+    },
+    "rotated=True": {
+      "n": 117.0,
+      "cer_mean": 0.16321755877658067,
+      "cer_median": 0.01,
+      "ocr_ms_p50": 448.03670000146667,
+      "ocr_ms_p95": 1166.3050261995522
+    }
+  },
+  "test": {
+    "overall": {
+      "items": 240,
+      "positives": 200,
+      "negatives": 40,
+      "recall@1": 0.785,
+      "recall@5": 0.92,
+      "recall@10": 0.94,
+      "mrr": 0.828843253968254,
+      "found_segments": 148,
+      "found_precision": 0.9527027027027027,
+      "found_precision_lenient": 0.9527027027027027,
+      "recall@5_lenient": 0.92,
+      "coverage": 0.705,
+      "closest_rate": 0.04,
+      "closest_has_gold": 1.0,
+      "not_found_accuracy": 0.825,
+      "false_found_on_negatives": 0.1,
+      "latency_p50_ms": 908.0648660010411,
+      "latency_p95_ms": 2077.985986549811
+    },
+    "match_type": {
+      "not_hadith": {
+        "items": 3,
+        "positives": 0,
+        "negatives": 3,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 0,
+        "found_precision": null,
+        "found_precision_lenient": null,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 1.0,
+        "false_found_on_negatives": 0.0,
+        "latency_p50_ms": 554.9810299999081,
+        "latency_p95_ms": 604.1092588999163
+      },
+      "not_in_corpus": {
+        "items": 37,
+        "positives": 0,
+        "negatives": 37,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 4,
+        "found_precision": 0.0,
+        "found_precision_lenient": 0.0,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 0.8108108108108109,
+        "false_found_on_negatives": 0.10810810810810811,
+        "latency_p50_ms": 993.5920550014998,
+        "latency_p95_ms": 2034.1775214001239
+      },
+      "ocr": {
+        "items": 200,
+        "positives": 200,
+        "negatives": 0,
+        "recall@1": 0.785,
+        "recall@5": 0.92,
+        "recall@10": 0.94,
+        "mrr": 0.828843253968254,
+        "found_segments": 144,
+        "found_precision": 0.9791666666666666,
+        "found_precision_lenient": 0.9791666666666666,
+        "recall@5_lenient": 0.92,
+        "coverage": 0.705,
+        "closest_rate": 0.04,
+        "closest_has_gold": 1.0,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 893.9575755002807,
+        "latency_p95_ms": 2077.985986549811
+      }
+    },
+    "lang": {
+      "ar": {
+        "items": 140,
+        "positives": 120,
+        "negatives": 20,
+        "recall@1": 0.7166666666666667,
+        "recall@5": 0.875,
+        "recall@10": 0.9,
+        "mrr": 0.7796296296296297,
+        "found_segments": 69,
+        "found_precision": 0.9710144927536232,
+        "found_precision_lenient": 0.9710144927536232,
+        "recall@5_lenient": 0.875,
+        "coverage": 0.575,
+        "closest_rate": 0.06666666666666667,
+        "closest_has_gold": 1.0,
+        "not_found_accuracy": 1.0,
+        "false_found_on_negatives": 0.0,
+        "latency_p50_ms": 795.2740590008034,
+        "latency_p95_ms": 1521.8388592009426
+      },
+      "en": {
+        "items": 50,
+        "positives": 40,
+        "negatives": 10,
+        "recall@1": 0.875,
+        "recall@5": 0.975,
+        "recall@10": 1.0,
+        "mrr": 0.8903273809523811,
+        "found_segments": 40,
+        "found_precision": 0.9,
+        "found_precision_lenient": 0.9,
+        "recall@5_lenient": 0.975,
+        "coverage": 0.9,
+        "closest_rate": 0.0,
+        "closest_has_gold": null,
+        "not_found_accuracy": 0.6,
+        "false_found_on_negatives": 0.3,
+        "latency_p50_ms": 1068.237571001191,
+        "latency_p95_ms": 2129.900459599685
+      },
+      "tr": {
+        "items": 50,
+        "positives": 40,
+        "negatives": 10,
+        "recall@1": 0.9,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.9149999999999998,
+        "found_segments": 39,
+        "found_precision": 0.9743589743589743,
+        "found_precision_lenient": 0.9743589743589743,
+        "recall@5_lenient": 1.0,
+        "coverage": 0.9,
+        "closest_rate": 0.0,
+        "closest_has_gold": null,
+        "not_found_accuracy": 0.7,
+        "false_found_on_negatives": 0.1,
+        "latency_p50_ms": 1225.7261940003445,
+        "latency_p95_ms": 2304.2101685995476
+      }
+    }
+  },
+  "per_item": [
+    {
+      "id": "ocr-0000",
+      "lang": "ar",
+      "cer": 0.3411214953271028,
+      "ocr_ms": 518.5746189999918,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0001",
+      "lang": "ar",
+      "cer": 0.058823529411764705,
+      "ocr_ms": 135.92159300060302,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0002",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 346.49037000053795,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0003",
+      "lang": "ar",
+      "cer": 0.07291666666666667,
+      "ocr_ms": 358.148142000573,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0004",
+      "lang": "ar",
+      "cer": 0.8166666666666667,
+      "ocr_ms": 209.3483330008894,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0005",
+      "lang": "ar",
+      "cer": 0.1111111111111111,
+      "ocr_ms": 359.3047110007319,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0006",
+      "lang": "ar",
+      "cer": 0.024539877300613498,
+      "ocr_ms": 354.26006499983487,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0007",
+      "lang": "ar",
+      "cer": 0.20394736842105263,
+      "ocr_ms": 456.55341100064106,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0008",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 219.99745299945062,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0009",
+      "lang": "ar",
+      "cer": 0.05555555555555555,
+      "ocr_ms": 146.0609050009225,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0010",
+      "lang": "ar",
+      "cer": 0.06912442396313365,
+      "ocr_ms": 316.6806879999058,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0011",
+      "lang": "ar",
+      "cer": 0.5012106537530266,
+      "ocr_ms": 1008.6643949998688,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0012",
+      "lang": "ar",
+      "cer": 0.08398950131233596,
+      "ocr_ms": 589.8105929991289,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0013",
+      "lang": "ar",
+      "cer": 0.5346534653465347,
+      "ocr_ms": 276.3726619996305,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0014",
+      "lang": "ar",
+      "cer": 0.2777777777777778,
+      "ocr_ms": 164.6036220008682,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0015",
+      "lang": "ar",
+      "cer": 0.05223880597014925,
+      "ocr_ms": 420.92870800115634,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0016",
+      "lang": "ar",
+      "cer": 0.2702702702702703,
+      "ocr_ms": 153.64331300042977,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0017",
+      "lang": "ar",
+      "cer": 0.03759398496240601,
+      "ocr_ms": 289.53903399997216,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0018",
+      "lang": "ar",
+      "cer": 0.07894736842105263,
+      "ocr_ms": 288.42391700163716,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0019",
+      "lang": "ar",
+      "cer": 0.5882352941176471,
+      "ocr_ms": 367.89115099963965,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0020",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 307.45247099912376,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0021",
+      "lang": "ar",
+      "cer": 0.48333333333333334,
+      "ocr_ms": 211.16597599939269,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0022",
+      "lang": "ar",
+      "cer": 0.03076923076923077,
+      "ocr_ms": 176.3179730005504,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0023",
+      "lang": "ar",
+      "cer": 0.2,
+      "ocr_ms": 120.01600999974471,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0024",
+      "lang": "ar",
+      "cer": 0.4827586206896552,
+      "ocr_ms": 217.97841000079643,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0025",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 152.0195960001729,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0026",
+      "lang": "ar",
+      "cer": 0.5909980430528375,
+      "ocr_ms": 997.0201260002796,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0027",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 474.9121100012417,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0028",
+      "lang": "ar",
+      "cer": 0.03333333333333333,
+      "ocr_ms": 118.24637300014729,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0029",
+      "lang": "ar",
+      "cer": 0.14714714714714713,
+      "ocr_ms": 695.1886219994776,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0030",
+      "lang": "ar",
+      "cer": 0.2169811320754717,
+      "ocr_ms": 254.76021399845195,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0031",
+      "lang": "ar",
+      "cer": 0.14492753623188406,
+      "ocr_ms": 138.50741399983235,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0032",
+      "lang": "ar",
+      "cer": 0.07017543859649122,
+      "ocr_ms": 125.27028800104745,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0033",
+      "lang": "ar",
+      "cer": 0.1440677966101695,
+      "ocr_ms": 260.39470700015954,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0034",
+      "lang": "ar",
+      "cer": 0.043478260869565216,
+      "ocr_ms": 290.71335600019665,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0035",
+      "lang": "ar",
+      "cer": 0.3465346534653465,
+      "ocr_ms": 239.28351900030975,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0036",
+      "lang": "ar",
+      "cer": 0.524904214559387,
+      "ocr_ms": 536.145784000837,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0037",
+      "lang": "ar",
+      "cer": 1.0,
+      "ocr_ms": 196.56793200010725,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0038",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 166.74816900012956,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0039",
+      "lang": "ar",
+      "cer": 0.7804878048780488,
+      "ocr_ms": 225.45504700065067,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0040",
+      "lang": "ar",
+      "cer": 0.06796116504854369,
+      "ocr_ms": 217.02661000017542,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0041",
+      "lang": "ar",
+      "cer": 0.9473684210526315,
+      "ocr_ms": 114.71583499951521,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0042",
+      "lang": "ar",
+      "cer": 0.6666666666666666,
+      "ocr_ms": 144.45294000142894,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0043",
+      "lang": "ar",
+      "cer": 0.020771513353115726,
+      "ocr_ms": 618.164080000497,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0044",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 123.80119199951878,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0045",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 225.07793200020387,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0046",
+      "lang": "ar",
+      "cer": 0.026143790849673203,
+      "ocr_ms": 278.27226699992025,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0047",
+      "lang": "ar",
+      "cer": 0.046153846153846156,
+      "ocr_ms": 285.7789940007933,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0048",
+      "lang": "ar",
+      "cer": 0.10989010989010989,
+      "ocr_ms": 210.4113720015448,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0049",
+      "lang": "ar",
+      "cer": 0.022388059701492536,
+      "ocr_ms": 254.4294119998085,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0050",
+      "lang": "ar",
+      "cer": 0.09352517985611511,
+      "ocr_ms": 325.2549219996581,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0051",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 214.12810100082424,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0052",
+      "lang": "ar",
+      "cer": 0.8769230769230769,
+      "ocr_ms": 247.8013079999073,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0053",
+      "lang": "ar",
+      "cer": 0.033112582781456956,
+      "ocr_ms": 333.8863669996499,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0054",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 398.08626400008507,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0055",
+      "lang": "ar",
+      "cer": 0.7050359712230215,
+      "ocr_ms": 434.172134999244,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0056",
+      "lang": "ar",
+      "cer": 0.42857142857142855,
+      "ocr_ms": 307.828752000205,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0057",
+      "lang": "ar",
+      "cer": 0.038461538461538464,
+      "ocr_ms": 401.54432200142764,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0058",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 167.36870800014003,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0059",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 322.24210200001835,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0060",
+      "lang": "ar",
+      "cer": 0.037037037037037035,
+      "ocr_ms": 136.59405499856803,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0061",
+      "lang": "ar",
+      "cer": 0.20666666666666667,
+      "ocr_ms": 367.49445399982505,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0062",
+      "lang": "ar",
+      "cer": 0.3967391304347826,
+      "ocr_ms": 403.6966539988498,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0063",
+      "lang": "ar",
+      "cer": 0.10526315789473684,
+      "ocr_ms": 114.00007500014908,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0064",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 456.3978699989093,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0065",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 152.10979400035285,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0066",
+      "lang": "ar",
+      "cer": 0.06779661016949153,
+      "ocr_ms": 198.64680700084136,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0067",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 301.061562000541,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0068",
+      "lang": "ar",
+      "cer": 0.00966183574879227,
+      "ocr_ms": 365.5862519990478,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0069",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 127.17703099951905,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0070",
+      "lang": "ar",
+      "cer": 0.9487179487179487,
+      "ocr_ms": 170.04918699967675,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0071",
+      "lang": "ar",
+      "cer": 0.3157894736842105,
+      "ocr_ms": 383.7382530000468,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0072",
+      "lang": "ar",
+      "cer": 0.10526315789473684,
+      "ocr_ms": 119.23358000058215,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0073",
+      "lang": "ar",
+      "cer": 0.43103448275862066,
+      "ocr_ms": 128.67428900062805,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0074",
+      "lang": "ar",
+      "cer": 0.07291666666666667,
+      "ocr_ms": 255.57709300119313,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0075",
+      "lang": "ar",
+      "cer": 1.0,
+      "ocr_ms": 190.62913000016124,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0076",
+      "lang": "ar",
+      "cer": 0.1111111111111111,
+      "ocr_ms": 456.3274360007199,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0077",
+      "lang": "ar",
+      "cer": 0.29936305732484075,
+      "ocr_ms": 307.8344770001422,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0078",
+      "lang": "ar",
+      "cer": 1.0,
+      "ocr_ms": 295.1853580016177,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0079",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 326.9074170002568,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0080",
+      "lang": "ar",
+      "cer": 0.010582010582010581,
+      "ocr_ms": 375.86347999967984,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0081",
+      "lang": "ar",
+      "cer": 0.6304347826086957,
+      "ocr_ms": 320.7430860002205,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0082",
+      "lang": "ar",
+      "cer": 0.2709677419354839,
+      "ocr_ms": 439.37846799963154,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0083",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 131.48403999912261,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0084",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 865.1078450002387,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0085",
+      "lang": "ar",
+      "cer": 0.10526315789473684,
+      "ocr_ms": 128.24315400030173,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0086",
+      "lang": "ar",
+      "cer": 0.3271604938271605,
+      "ocr_ms": 525.4562240006635,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0087",
+      "lang": "ar",
+      "cer": 0.46875,
+      "ocr_ms": 218.16031699927407,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0088",
+      "lang": "ar",
+      "cer": 0.50920245398773,
+      "ocr_ms": 588.2353050001257,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0089",
+      "lang": "ar",
+      "cer": 0.3341232227488152,
+      "ocr_ms": 783.5130359999312,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0090",
+      "lang": "ar",
+      "cer": 0.014492753623188406,
+      "ocr_ms": 215.31484800107137,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0091",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 288.40944500007026,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0092",
+      "lang": "ar",
+      "cer": 0.08108108108108109,
+      "ocr_ms": 132.18253999912122,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0093",
+      "lang": "ar",
+      "cer": 1.0,
+      "ocr_ms": 246.11502199877577,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0094",
+      "lang": "ar",
+      "cer": 0.08955223880597014,
+      "ocr_ms": 224.90766600094503,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0095",
+      "lang": "ar",
+      "cer": 0.3548387096774194,
+      "ocr_ms": 134.40698700105713,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0096",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 178.6071099995752,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0097",
+      "lang": "ar",
+      "cer": 0.8708133971291866,
+      "ocr_ms": 758.6954349990265,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0098",
+      "lang": "ar",
+      "cer": 0.518796992481203,
+      "ocr_ms": 319.8689660002856,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0099",
+      "lang": "ar",
+      "cer": 0.28859060402684567,
+      "ocr_ms": 335.6140260002576,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0100",
+      "lang": "ar",
+      "cer": 0.7024793388429752,
+      "ocr_ms": 374.72571800026344,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0101",
+      "lang": "ar",
+      "cer": 0.36507936507936506,
+      "ocr_ms": 177.6116599994566,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0102",
+      "lang": "ar",
+      "cer": 0.3157894736842105,
+      "ocr_ms": 504.48037199930695,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0103",
+      "lang": "ar",
+      "cer": 0.23232323232323232,
+      "ocr_ms": 266.9487160001154,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0104",
+      "lang": "ar",
+      "cer": 0.022727272727272728,
+      "ocr_ms": 131.85791599971708,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0105",
+      "lang": "ar",
+      "cer": 0.05,
+      "ocr_ms": 168.54088099898945,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0106",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 138.49889400080428,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0107",
+      "lang": "ar",
+      "cer": 0.05222437137330754,
+      "ocr_ms": 761.293706998913,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0108",
+      "lang": "ar",
+      "cer": 0.14285714285714285,
+      "ocr_ms": 108.9819989992975,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0109",
+      "lang": "ar",
+      "cer": 0.7415730337078652,
+      "ocr_ms": 347.7818820010725,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0110",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 136.9946800004982,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0111",
+      "lang": "ar",
+      "cer": 0.3069306930693069,
+      "ocr_ms": 177.40008100008708,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0112",
+      "lang": "ar",
+      "cer": 0.1,
+      "ocr_ms": 167.63427200021397,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0113",
+      "lang": "ar",
+      "cer": 0.7906976744186046,
+      "ocr_ms": 157.18082300008973,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0114",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 132.02544299929286,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0115",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 170.70215999956417,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0116",
+      "lang": "ar",
+      "cer": 0.8947368421052632,
+      "ocr_ms": 129.12486499953957,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0117",
+      "lang": "ar",
+      "cer": 0.4935064935064935,
+      "ocr_ms": 194.1713729993353,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0118",
+      "lang": "ar",
+      "cer": 0.008849557522123894,
+      "ocr_ms": 234.21992800103908,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0119",
+      "lang": "ar",
+      "cer": 0.05555555555555555,
+      "ocr_ms": 127.650383999935,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0120",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 347.2641080006724,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0121",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 725.1361270009511,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0122",
+      "lang": "tr",
+      "cer": 0.00411522633744856,
+      "ocr_ms": 750.3769779996219,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0123",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 420.02805799893395,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0124",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 690.2277959998173,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0125",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 488.8883250005165,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0126",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 560.5187989986007,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0127",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 531.6372020006384,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0128",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1254.4721229987772,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0129",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 715.1949620001687,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0130",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1183.9813899987348,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0131",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 567.1913229998609,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0132",
+      "lang": "tr",
+      "cer": 0.0024875621890547263,
+      "ocr_ms": 922.5101779993565,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0133",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 749.0512669992313,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0134",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1131.543409999722,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0135",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 895.8850079998228,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0136",
+      "lang": "tr",
+      "cer": 0.013888888888888888,
+      "ocr_ms": 1072.2321109988115,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0137",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 631.5924760001508,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0138",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 766.8093649990624,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0139",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 375.51746999997704,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0140",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 886.0591550001118,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0141",
+      "lang": "tr",
+      "cer": 0.0228310502283105,
+      "ocr_ms": 684.7873580009036,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0142",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1011.018036000678,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0143",
+      "lang": "tr",
+      "cer": 0.002288329519450801,
+      "ocr_ms": 1036.713843999678,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0144",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 573.0679299995245,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0145",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 980.1424870001938,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0146",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1170.3419709992886,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0147",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 492.1430310005235,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0148",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 601.3507860006939,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0149",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 959.5256990014605,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0150",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1269.9517959990771,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0151",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 549.3006599990622,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0152",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 982.7050740004779,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0153",
+      "lang": "tr",
+      "cer": 0.01,
+      "ocr_ms": 698.3903969994572,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0154",
+      "lang": "tr",
+      "cer": 0.0032733224222585926,
+      "ocr_ms": 1206.9010220002383,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0155",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 739.5861499990133,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0156",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 573.5502679999627,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0157",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 982.1318790000078,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0158",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 875.1628250010981,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0159",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 612.6495330008765,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0160",
+      "lang": "en",
+      "cer": 0.0036496350364963502,
+      "ocr_ms": 980.4772749994299,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0161",
+      "lang": "en",
+      "cer": 0.014184397163120567,
+      "ocr_ms": 512.1132029998989,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0162",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 675.0107379994006,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0163",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 880.9890360007557,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0164",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 537.5816450014099,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0165",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 378.2868010002858,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0166",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 688.6714619995473,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0167",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 620.2398720015481,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0168",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 662.0483040005638,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0169",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1056.3660269999673,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0170",
+      "lang": "en",
+      "cer": 0.0015151515151515152,
+      "ocr_ms": 1195.2888420000818,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0171",
+      "lang": "en",
+      "cer": 0.002183406113537118,
+      "ocr_ms": 1127.1506369994313,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0172",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 798.6578999989433,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0173",
+      "lang": "en",
+      "cer": 0.022058823529411766,
+      "ocr_ms": 451.67794000008143,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0174",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 503.68364499991003,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0175",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1348.3423729994684,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0176",
+      "lang": "en",
+      "cer": 0.005555555555555556,
+      "ocr_ms": 606.4327260010032,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0177",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 476.0233309989417,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0178",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1228.0399900009797,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0179",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 588.0441629997222,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0180",
+      "lang": "en",
+      "cer": 0.007151370679380214,
+      "ocr_ms": 1138.958352001282,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0181",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 577.5227149988496,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0182",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1070.070173998829,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0183",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 541.7128760000196,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0184",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 448.03670000146667,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0185",
+      "lang": "en",
+      "cer": 0.004784688995215311,
+      "ocr_ms": 1168.9346589992056,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0186",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 384.61180699960096,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0187",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 632.1599900002184,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0188",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 355.37343000032706,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0189",
+      "lang": "en",
+      "cer": 0.007662835249042145,
+      "ocr_ms": 610.9736119997251,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0190",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 552.7080189986009,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0191",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 294.68970900052227,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0192",
+      "lang": "en",
+      "cer": 0.00404040404040404,
+      "ocr_ms": 902.1711080004025,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0193",
+      "lang": "en",
+      "cer": 0.0035842293906810036,
+      "ocr_ms": 1336.5205009995407,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0194",
+      "lang": "en",
+      "cer": 0.004629629629629629,
+      "ocr_ms": 1053.6447590002354,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0195",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 288.73258299972804,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0196",
+      "lang": "en",
+      "cer": 0.004884004884004884,
+      "ocr_ms": 1313.4254420001525,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0197",
+      "lang": "en",
+      "cer": 0.001148105625717566,
+      "ocr_ms": 1343.270659999689,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0198",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1144.95774200077,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0199",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 473.63995799969416,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0200",
+      "lang": "ar",
+      "cer": 0.7832512315270936,
+      "ocr_ms": 651.6079470002296,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0201",
+      "lang": "ar",
+      "cer": 0.29850746268656714,
+      "ocr_ms": 774.2034250004508,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0202",
+      "lang": "ar",
+      "cer": 0.4418052256532066,
+      "ocr_ms": 707.1003919991199,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0203",
+      "lang": "ar",
+      "cer": 0.0,
+      "ocr_ms": 136.7230779997044,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0204",
+      "lang": "ar",
+      "cer": 0.8032786885245902,
+      "ocr_ms": 409.75803199944494,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0205",
+      "lang": "ar",
+      "cer": 0.2742857142857143,
+      "ocr_ms": 820.2526139994006,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0206",
+      "lang": "ar",
+      "cer": 0.7453416149068323,
+      "ocr_ms": 393.24049500100955,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0207",
+      "lang": "ar",
+      "cer": 0.07457627118644068,
+      "ocr_ms": 500.834765000036,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0208",
+      "lang": "ar",
+      "cer": 0.5045454545454545,
+      "ocr_ms": 446.07294900015404,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0209",
+      "lang": "ar",
+      "cer": 0.13559322033898305,
+      "ocr_ms": 412.75426399988646,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0210",
+      "lang": "ar",
+      "cer": 0.5428571428571428,
+      "ocr_ms": 244.86269100088975,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0211",
+      "lang": "ar",
+      "cer": 0.7964601769911505,
+      "ocr_ms": 287.5996170005237,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0212",
+      "lang": "ar",
+      "cer": 0.8297872340425532,
+      "ocr_ms": 283.60818000146537,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0213",
+      "lang": "ar",
+      "cer": 0.07692307692307693,
+      "ocr_ms": 116.47111599995696,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0214",
+      "lang": "ar",
+      "cer": 0.8947368421052632,
+      "ocr_ms": 123.76270399909117,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0215",
+      "lang": "ar",
+      "cer": 0.17829457364341086,
+      "ocr_ms": 292.99724500015145,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0216",
+      "lang": "ar",
+      "cer": 0.4965986394557823,
+      "ocr_ms": 449.99103900045156,
+      "langs": "ara",
+      "font": "amiri",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0217",
+      "lang": "ar",
+      "cer": 0.3945578231292517,
+      "ocr_ms": 398.9174289999937,
+      "langs": "ara",
+      "font": "kacst-one",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0218",
+      "lang": "ar",
+      "cer": 0.7804878048780488,
+      "ocr_ms": 332.48433300104807,
+      "langs": "ara",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0219",
+      "lang": "ar",
+      "cer": 0.27393617021276595,
+      "ocr_ms": 527.0219929989253,
+      "langs": "ara",
+      "font": "noto-naskh",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0220",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 854.4487589988421,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0221",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 283.20235699902696,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0222",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 570.2639360006287,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0223",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 471.9397580010991,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0224",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1012.3549069994624,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0225",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 272.99382299861463,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": true,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0226",
+      "lang": "tr",
+      "cer": 0.002770083102493075,
+      "ocr_ms": 881.3715119995322,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0227",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1131.7095909998898,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0228",
+      "lang": "tr",
+      "cer": 0.0,
+      "ocr_ms": 1195.9534400011762,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0229",
+      "lang": "tr",
+      "cer": 0.006622516556291391,
+      "ocr_ms": 1165.647617999639,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0230",
+      "lang": "en",
+      "cer": 0.0033222591362126247,
+      "ocr_ms": 863.6471950012492,
+      "langs": "tur+eng",
+      "font": "noto-serif",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0231",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 477.0682750004198,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0232",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 689.6196309990046,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0233",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 349.53920200132416,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0234",
+      "lang": "en",
+      "cer": 0.004291845493562232,
+      "ocr_ms": 625.4472489999898,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0235",
+      "lang": "en",
+      "cer": 0.003937007874015748,
+      "ocr_ms": 1048.7258670000301,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0236",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 493.6892660007288,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": true,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0237",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 340.3959669994947,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": true
+    },
+    {
+      "id": "ocr-0238",
+      "lang": "en",
+      "cer": 0.015503875968992248,
+      "ocr_ms": 467.8293799988751,
+      "langs": "tur+eng",
+      "font": "dejavu",
+      "dark": false,
+      "rotated": false
+    },
+    {
+      "id": "ocr-0239",
+      "lang": "en",
+      "cer": 0.0,
+      "ocr_ms": 1052.033740999832,
+      "langs": "tur+eng",
+      "font": "noto-sans",
+      "dark": false,
+      "rotated": true
+    }
+  ]
+}

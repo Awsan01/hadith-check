@@ -33,6 +33,8 @@ of an answer.
   NOT_FOUND accuracy 0.87, p95 latency 1.3 s; all v0.1 gates pass.
 - OCR for screenshots: OpenCV preprocessing and Tesseract (ara, tur, eng). No language
   or vision-language model is used for OCR.
+- OCR evaluation (240 rendered images, `eval/reports/2026-12-20-ocr.md`): p95 latency
+  2.1 s; Recall@5 0.92, FOUND precision 0.953.
 
 ### Bot and service
 - Telegram bot (aiogram 3): text, forwards, captions, screenshots, group `/check`,

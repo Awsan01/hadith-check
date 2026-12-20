@@ -39,3 +39,9 @@ hadiths as not-in-corpus negatives.
    Because an honest "not found" matters more than covering pasted messages, splitting
    stays **off by default** (`SPLIT_MERGED=false`); the decision model of row 3 is the
    one installed.
+5. **OCR on rendered screenshots**, `2026-12-20-ocr.md` (240 images, installed decision
+   model, no separate tuning): image p95 latency **2.1 s** (gate 8 s, passes);
+   Recall@5 0.92, FOUND precision 0.953, coverage 0.71. Character error rate is near zero
+   for Turkish and English, and median 0.14 for Arabic; classical Arabic fonts with full
+   diacritics (Amiri, KacstOne) are the weak spot (CER about 0.45). A stronger Arabic OCR
+   engine behind the existing interface is the next OCR improvement.
