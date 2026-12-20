@@ -59,5 +59,7 @@
   "cmd.lang": "Dili değiştir",
   "cmd.sources": "Kaynaklar",
   "cmd.privacy": "Gizlilik",
-  "cmd.about": "Proje hakkında"
+  "cmd.about": "Proje hakkında",
+  "bot.short_description": "İletilen hadisleri güvenilir kaynaklarda kontrol eder. Arama sonucudur, fetva değildir.",
+  "bot.description": "Arapça, Türkçe veya İngilizce bir hadisi (metin ya da ekran görüntüsü) gönderin veya iletin. Güvenilir kaynaklarda arar; kaynağı, kayıtlı hükümleri, yayımlanmış tercümeyi ve bağlantıları gösteririm.\n\nSadece ararım: hiçbir hadis metnini yazmam veya değiştirmem. Bulunamaması uydurma olduğu anlamına gelmez. Bu bir arama sonucudur, fetva değildir. Ücretsiz ve açık kaynak."
 }

@@ -59,5 +59,7 @@
   "cmd.lang": "Change language",
   "cmd.sources": "Sources and credits",
   "cmd.privacy": "Privacy",
-  "cmd.about": "About this project"
+  "cmd.about": "About this project",
+  "bot.short_description": "Checks forwarded hadiths against trusted collections. Search results, not fatwas.",
+  "bot.description": "Forward or send a hadith (text or screenshot) in Arabic, Turkish or English. I search trusted collections and reply with the source, the gradings exactly as recorded, a published translation and links.\n\nI only search: I never write or change any hadith text. Not found does not mean fabricated. This is a search result, not a fatwa. Free and open source."
 }

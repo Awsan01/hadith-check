@@ -1,8 +1,10 @@
-"""Index build: ``python -m hadith_check.index.cli {encode,import,all}``.
+"""Index build: ``python -m hadith_check.index.cli {encode,import,all,fetch}``.
 
 encode  embed every unit into shards under data/index/<model tag>/ (resumable: finished
         shards are skipped; the corpus fingerprint must match the one being resumed)
 import  load the shards into PostgreSQL (text_chunks) and rebuild the HNSW indexes
+fetch   download a prebuilt index tarball (e.g. a GitHub Release asset built on Kaggle),
+        verify its SHA-256 and unpack it under data/index/
 """
 
 from __future__ import annotations
@@ -99,9 +101,36 @@ def cmd_import(args: argparse.Namespace) -> None:
     print(f"imported {n} chunks for {MODEL_TAG}")
 
 
+def cmd_fetch(args: argparse.Namespace) -> None:
+    import tarfile
+    import tempfile
+
+    from hadith_check.ingest.download import _fetch, sha256_file
+
+    if not args.url or not args.sha256:
+        sys.exit("fetch needs --url and --sha256")
+    if not args.url.startswith("https://"):
+        sys.exit("refusing a non-HTTPS URL")
+    dest_root = get_settings().data_dir / "index"
+    dest_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest_root) as tmp:
+        tar_path = Path(tmp) / "index.tar"
+        print(f"downloading {args.url}", flush=True)
+        _fetch(args.url, tar_path)
+        got = sha256_file(tar_path)
+        if got != args.sha256.lower():
+            sys.exit(f"checksum mismatch: expected {args.sha256}, got {got}")
+        with tarfile.open(tar_path) as tar:
+            tar.extractall(dest_root, filter="data")  # rejects absolute paths and links out
+    expected = index_dir(get_settings().data_dir)
+    print(f"unpacked into {dest_root}; import reads {expected}")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="hadith-check-index")
-    p.add_argument("command", choices=["encode", "import", "all"])
+    p.add_argument("command", choices=["encode", "import", "all", "fetch"])
+    p.add_argument("--url", help="fetch: HTTPS URL of the index tarball")
+    p.add_argument("--sha256", help="fetch: expected SHA-256 of the tarball")
     p.add_argument("--out", help="shard directory (default: data/index/<model>)")
     p.add_argument("--device", default="cpu", help="cpu or cuda")
     p.add_argument("--bf16", action="store_true", help="bfloat16 autocast (faster)")
@@ -113,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
         cmd_encode(args)
     if args.command in ("import", "all"):
         cmd_import(args)
+    if args.command == "fetch":
+        cmd_fetch(args)
     return 0
 
 
