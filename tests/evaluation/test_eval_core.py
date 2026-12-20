@@ -119,3 +119,24 @@ def test_calibrate_meets_target_precision() -> None:
     neg_dense = sorted(f.dense for f in feats if f.negative)
     kept = sum(d < th.closest_dense for d in neg_dense) / len(neg_dense)
     assert kept >= 0.9
+
+
+def test_calibrate_model_out_of_fold() -> None:
+    from hadith_check.core.decision import FEATURES
+    from hadith_check.evaluation.calibrate import LabeledSegment, calibrate_model
+
+    rng = random.Random(3)
+
+    def seg(good: bool, negative: bool = False) -> LabeledSegment:
+        base = 0.8 if good else 0.2
+        x = {k: base + rng.uniform(-0.15, 0.15) for k in FEATURES}
+        return LabeledSegment(x=x, top_correct=good, negative=negative)
+
+    segs = [seg(True) for _ in range(300)] + [seg(False) for _ in range(150)]
+    segs += [seg(False, negative=True) for _ in range(100)]
+    th, stats = calibrate_model(segs, target=0.97)
+    assert th.model is not None
+    assert set(th.model) == {*FEATURES, "bias"}
+    assert stats["dev_found_precision"] >= 0.97
+    assert stats["dev_found_correct"] >= 250
+    assert th.closest_prob <= th.found_prob

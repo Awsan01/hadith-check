@@ -24,7 +24,13 @@ from sqlalchemy import Engine, create_engine, text
 
 from hadith_check.config import get_settings
 from hadith_check.core.decision import Candidate, Thresholds, decide, margin
-from hadith_check.evaluation.calibrate import SegmentFeatures, calibrate
+from hadith_check.core.decision import features as decision_features
+from hadith_check.evaluation.calibrate import (
+    LabeledSegment,
+    SegmentFeatures,
+    calibrate,
+    calibrate_model,
+)
 from hadith_check.evaluation.datasets import EvalItem, read_jsonl, write_jsonl
 from hadith_check.evaluation.generate import GenConfig, generate, load_corpus
 from hadith_check.evaluation.metrics import (
@@ -37,6 +43,7 @@ from hadith_check.search.pipeline import search_segments
 from hadith_check.search.retriever import HybridRetriever
 
 ROOT = Path(__file__).resolve().parents[3]
+CACHE = ROOT / "data" / "eval" / "cache"  # searched candidates, to re-run decisions offline
 DATASETS = ROOT / "eval" / "datasets"
 REPORTS = ROOT / "eval" / "reports"
 THRESHOLDS = ROOT / "src" / "hadith_check" / "search" / "thresholds.json"
@@ -55,6 +62,25 @@ class Searched:
     segments: list[tuple[str, list[Candidate]]]
     latency_ms: float
     timings: list[dict[str, float]]
+
+
+def _equivalents(engine: Engine, keys: set[str], min_sim: float = 0.9) -> dict[str, set[int]]:
+    """Clusters whose Arabic matn contains the gold matn almost word for word."""
+    sql = text(
+        """
+        SELECT DISTINCT h2.cluster_id
+        FROM hadiths h JOIN hadith_texts g ON g.hadith_id = h.id AND g.role = 'original'
+        JOIN hadith_texts t ON t.role = 'original' AND g.matn_search <% t.matn_search
+        JOIN hadiths h2 ON h2.id = t.hadith_id
+        WHERE h.key = :k AND length(g.matn_search) >= 20
+        """
+    )
+    out: dict[str, set[int]] = {}
+    with engine.connect() as conn:
+        conn.execute(text(f"SET pg_trgm.word_similarity_threshold = {min_sim}"))
+        for k in sorted(keys):
+            out[k] = {int(c) for c in conn.execute(sql, {"k": k}).scalars()}
+    return out
 
 
 def _clusters_of(engine: Engine, keys: set[str]) -> dict[str, int]:
@@ -98,6 +124,27 @@ def search_items(
     return out
 
 
+def _cached(path: Path) -> list[Searched] | None:
+    """Searched candidates from an earlier run (same code, data and index), if any.
+    Pickle files are produced locally by this module only."""
+    import pickle
+
+    if not path.exists():
+        return None
+    with path.open("rb") as fh:
+        data: list[Searched] = pickle.load(fh)  # noqa: S301 (our own local cache)
+    print(f"using cached searches from {path.name}", flush=True)
+    return data
+
+
+def _store(path: Path, data: list[Searched]) -> None:
+    import pickle
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as fh:
+        pickle.dump(data, fh)
+
+
 def _features(s: Searched, gold: set[int]) -> list[SegmentFeatures]:
     feats = []
     for _, cands in s.segments:
@@ -115,7 +162,10 @@ def _features(s: Searched, gold: set[int]) -> list[SegmentFeatures]:
 
 
 def _outcomes(
-    searched: list[Searched], gold_map: dict[str, int], th: Thresholds
+    searched: list[Searched],
+    gold_map: dict[str, int],
+    th: Thresholds,
+    equivalents: dict[str, set[int]] | None = None,
 ) -> list[ItemOutcome]:
     outs = []
     for s in searched:
@@ -127,6 +177,14 @@ def _outcomes(
             negative=s.item.is_negative,
             gold_clusters=gold,
             latency_ms=s.latency_ms,
+            equivalent_clusters={
+                c for k in s.item.gold_hadith_ids for c in (equivalents or {}).get(k, set())
+            },
+            gold_alternatives=[
+                {gold_map[k]} | (equivalents or {}).get(k, set())
+                for k in s.item.gold_hadith_ids
+                if k in gold_map
+            ],
         )
         for _, cands in s.segments:
             d = decide(cands, th)
@@ -166,9 +224,11 @@ _COLS = [
     "items",
     "recall@1",
     "recall@5",
+    "recall@5_lenient",
     "recall@10",
     "mrr",
     "found_precision",
+    "found_precision_lenient",
     "coverage",
     "closest_rate",
     "not_found_accuracy",
@@ -202,6 +262,7 @@ def cmd_eval(
     split_merged: bool = False,
     install: bool = True,
     rerank: bool = False,
+    rule: str = "model",
 ) -> None:
     import torch
 
@@ -220,26 +281,51 @@ def cmd_eval(
     gold_map = _clusters_of(engine, all_gold)
     exclude = set(_clusters_of(engine, heldout_keys).values())
 
-    retriever.search("warm up")  # load caches before timing
-    dev_s = search_items(retriever, dev, exclude, "dev", split_merged)
-    feats = [
-        f
-        for s in dev_s
-        for f in _features(s, {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map})
-    ]
-    th, cal = calibrate(feats)
+    tag = ("split" if split_merged else "base") + ("-rerank" if rerank else "")
+    dev_s = _cached(CACHE / f"{tag}-dev.pkl")
+    if dev_s is None:
+        retriever.search("warm up")  # load caches before timing
+        dev_s = search_items(retriever, dev, exclude, "dev", split_merged)
+        _store(CACHE / f"{tag}-dev.pkl", dev_s)
+    if rule == "model":
+        labeled = [
+            LabeledSegment(
+                x=decision_features(cands),
+                top_correct=bool(
+                    cands
+                    and cands[0].cluster_id
+                    in {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map}
+                ),
+                negative=s.item.is_negative,
+            )
+            for s in dev_s
+            for _, cands in s.segments
+        ]
+        th, cal = calibrate_model(labeled)
+    else:
+        feats = [
+            f
+            for s in dev_s
+            for f in _features(s, {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map})
+        ]
+        th, cal = calibrate(feats)
     payload = {
+        "decision_rule": rule,
         **th.to_dict(),
         "calibration": cal,
-        "model": model,
+        "embedding_model": model,
         "calibrated_on": "dev",
         "split_merged": split_merged,
     }
     if install:
         THRESHOLDS.write_text(json.dumps(payload, indent=2) + "\n")
 
-    test_s = search_items(retriever, test, exclude, "test", split_merged)
-    outs = _outcomes(test_s, gold_map, th)
+    test_s = _cached(CACHE / f"{tag}-test.pkl")
+    if test_s is None:
+        test_s = search_items(retriever, test, exclude, "test", split_merged)
+        _store(CACHE / f"{tag}-test.pkl", test_s)
+    test_gold = {k for it in test for k in it.gold_hadith_ids}
+    outs = _outcomes(test_s, gold_map, th, _equivalents(engine, test_gold))
     overall = summarize(outs)
     groups = summarize_groups(outs)
     ar_ep = [o for o in outs if o.lang == "ar" and o.match_type in ("exact", "partial")]
@@ -293,6 +379,7 @@ def cmd_eval(
         "calibration": cal,
         "split_merged": split_merged,
         "reranker": rerank,
+        "decision_rule": rule,
         "gates": gates,
         "test": {"overall": overall, **groups},
         "stage_latency_ms": stage,
@@ -300,6 +387,7 @@ def cmd_eval(
     REPORTS.mkdir(parents=True, exist_ok=True)
     stem = (
         now.strftime("%Y-%m-%d")
+        + ("-threshold-rule" if rule != "model" else "")
         + ("-split" if split_merged else "")
         + ("-rerank" if rerank else "")
     )
@@ -319,6 +407,26 @@ def render_markdown(r: dict) -> str:  # type: ignore[type-arg]
     stage = "\n".join(
         f"| {k} | {v['p50']:.0f} | {v['p95']:.0f} |" for k, v in r["stage_latency_ms"].items()
     )
+    cal = r["calibration"]
+    if th.get("model"):
+        weights = "\n".join(f"| {k} | {v:+.3f} |" for k, v in th["model"].items())
+        decision_md = f"""A logistic model estimates the probability that the top candidate is the
+right hadith from retrieval features (`core/decision.py`); it is a linear formula, not a
+language model. FOUND when p >= {th["found_prob"]}, CLOSEST when p >= {th["closest_prob"]}.
+Cut-offs were chosen on {int(cal["folds"])}-fold out-of-fold probabilities on dev for
+FOUND precision >= {cal["target_precision"]} (reached {cal["dev_found_precision"]:.3f}
+with {int(cal["dev_found_correct"])} correct FOUND segments); the CLOSEST cut-off keeps
+{cal["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
+
+| feature | weight |
+|---|---|
+{weights}"""
+    else:
+        decision_md = f"""Threshold rule: FOUND when lexical >= {th["found_lexical"]}, or dense >=
+{th["found_dense"]} with a dense margin >= {th["found_margin"]}; CLOSEST when dense >=
+{th["closest_dense"]} or lexical >= {th["closest_lexical"]}. Calibrated on dev for FOUND
+precision >= {cal["target_precision"]} (reached {cal["dev_found_precision"]:.3f} with
+{int(cal["dev_found_correct"])} correct FOUND segments)."""
     seg_mode = "paragraphs, lists and quotes"
     if r.get("split_merged"):
         seg_mode += ", plus splitting of pasted hadiths (core/split.py)"
@@ -362,17 +470,9 @@ Metric definitions are in `src/hadith_check/evaluation/metrics.py`. Recall and M
 computed on positive items only; NOT_FOUND accuracy on negative items only; FOUND
 precision over every FOUND segment.
 
-## Decision thresholds (calibrated on dev)
+## Decision (calibrated on dev)
 
-| found_lexical | found_dense | found_margin | closest_dense | closest_lexical |
-|---|---|---|---|---|
-| {th["found_lexical"]} | {th["found_dense"]} | {th["found_margin"]} \
-| {th["closest_dense"]} | {th["closest_lexical"]} |
-
-Calibration target: FOUND precision ≥ {r["calibration"]["target_precision"]} on dev
-(reached {r["calibration"]["dev_found_precision"]:.3f} with
-{int(r["calibration"]["dev_found_correct"])} correct FOUND segments); CLOSEST cut-offs
-keep {r["calibration"]["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
+{decision_md}
 
 ## Latency by stage (ms, per segment)
 
@@ -390,11 +490,16 @@ keep {r["calibration"]["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
   is indexed; this measures matching of forwarded translations, not machine-translated
   or paraphrased ones.
 - Gold labels are compared at cluster level (identical normalized matn). A near-variant
-  of the gold hadith in another collection counts as wrong, which makes FOUND precision
-  conservative.
+  of the gold hadith in another collection counts as wrong in the strict columns, which
+  makes them conservative. The "lenient" columns also accept clusters whose Arabic matn
+  contains the gold matn almost word for word (trigram word similarity >= 0.9), i.e.
+  the same hadith through another chain or collection. Gates use the strict columns.
 - Negatives: hand-written everyday messages (not_hadith) and held-out hadiths with no
   near-duplicate in the corpus (not_in_corpus).
-- Not yet covered: OCR inputs (M4), misattributed and variant forwards, real forwards.
+- Not yet covered: misattributed and variant forwards, real forwards (OCR has its own
+  report).
+- Every report, including those of earlier decision rules, is kept in `eval/reports/`;
+  the history and the reasons for each change are in `eval/reports/README.md`.
 """
 
 
@@ -579,6 +684,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--threads", type=int, default=EVAL_THREADS)
     p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
     p.add_argument("--rerank", action="store_true", help="use the bge-reranker-v2-m3")
+    p.add_argument("--rule", choices=["model", "threshold"], default="model")
     p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
     args = p.parse_args(argv)
     settings = get_settings()
@@ -599,6 +705,7 @@ def main(argv: list[str] | None = None) -> int:
             args.split,
             install=not args.no_install,
             rerank=args.rerank,
+            rule=args.rule,
         )
     return 0
 

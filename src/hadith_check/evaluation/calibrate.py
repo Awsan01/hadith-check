@@ -81,3 +81,99 @@ def calibrate(
         "negative_keep": neg_keep,
     }
     return th, stats
+
+
+# --- Logistic decision model -----------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class LabeledSegment:
+    x: dict[str, float]  # core.decision.features(candidates)
+    top_correct: bool
+    negative: bool
+
+
+def fit_logistic(
+    x: np.ndarray, y: np.ndarray, l2: float = 1.0, steps: int = 3000, lr: float = 0.1
+) -> tuple[np.ndarray, float, np.ndarray, np.ndarray]:
+    """L2-regularized logistic regression by gradient descent on standardized features.
+    Returns (weights, bias, mean, std) in standardized space."""
+    mean = x.mean(axis=0)
+    std = x.std(axis=0)
+    std[std == 0] = 1.0
+    z = (x - mean) / std
+    w = np.zeros(z.shape[1])
+    b = 0.0
+    n = len(y)
+    for _ in range(steps):
+        p = 1.0 / (1.0 + np.exp(-(z @ w + b)))
+        g = p - y
+        w -= lr * (z.T @ g / n + l2 * w / n)
+        b -= lr * float(g.mean())
+    return w, b, mean, std
+
+
+def _predict(
+    x: np.ndarray, w: np.ndarray, b: float, mean: np.ndarray, std: np.ndarray
+) -> np.ndarray:
+    result: np.ndarray = 1.0 / (1.0 + np.exp(-(((x - mean) / std) @ w + b)))
+    return result
+
+
+def calibrate_model(
+    segs: list[LabeledSegment],
+    target: float = 0.97,
+    neg_keep: float = 0.90,
+    folds: int = 5,
+    seed: int = 7,
+) -> tuple[Thresholds, dict[str, float]]:
+    """Fit the decision model on dev segments.
+
+    Cut-offs are chosen on out-of-fold probabilities (each segment scored by a model
+    that did not see it), which is less optimistic than choosing them in-sample:
+    FOUND = lowest probability whose FOUND precision is >= ``target``; CLOSEST = the
+    ``neg_keep`` quantile of the negatives' probabilities.
+    """
+    from hadith_check.core.decision import FEATURES
+
+    x = np.array([[s.x[k] for k in FEATURES] for s in segs], dtype=float)
+    y = np.array([float(s.top_correct) for s in segs])
+    neg = np.array([s.negative for s in segs])
+    rng = np.random.default_rng(seed)
+    fold = rng.integers(0, folds, size=len(segs))
+    oof = np.zeros(len(segs))
+    for f in range(folds):
+        tr, te = fold != f, fold == f
+        w, b, m, sd = fit_logistic(x[tr], y[tr])
+        oof[te] = _predict(x[te], w, b, m, sd)
+
+    found_prob = 1.01
+    best_n = 0
+    for t in np.unique(np.round(oof, 4))[::-1]:
+        sel = oof >= t
+        n = int(sel.sum())
+        if n and (y[sel].mean() >= target) and n > best_n:
+            found_prob, best_n = float(t), n
+    neg_p = oof[neg] if neg.any() else np.array([0.0])
+    closest_prob = min(float(np.quantile(neg_p, neg_keep)) + 1e-4, found_prob)
+
+    w, b, m, sd = fit_logistic(x, y)
+    # Fold the standardization into raw-feature weights.
+    raw_w = w / sd
+    model = {k: round(float(v), 6) for k, v in zip(FEATURES, raw_w, strict=True)}
+    model["bias"] = round(float(b - float((w * m / sd).sum())), 6)
+    sel = oof >= found_prob
+    th = Thresholds(
+        model=model,
+        found_prob=round(found_prob, 4),
+        closest_prob=round(closest_prob, 4),
+    )
+    stats = {
+        "dev_segments": float(len(segs)),
+        "dev_found_correct": float((y[sel] == 1).sum()),
+        "dev_found_precision": float(y[sel].mean()) if sel.any() else float("nan"),
+        "target_precision": target,
+        "negative_keep": neg_keep,
+        "folds": float(folds),
+    }
+    return th, stats

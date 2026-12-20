@@ -11,6 +11,9 @@ retrieving Muslim's copy of a hadith whose gold label is Bukhari counts as corre
 - CLOSEST rate: share of positive items with no FOUND but at least one CLOSEST.
 - NOT_FOUND accuracy: share of negative items whose segments are all NOT_FOUND.
 - Latency p50/p95 per item, in milliseconds.
+- "lenient" variants also accept near-duplicates of the gold hadith: another cluster
+  whose Arabic matn contains the gold matn almost word for word (the same hadith through
+  another chain or collection). Gates use the strict numbers.
 """
 
 from __future__ import annotations
@@ -41,6 +44,9 @@ class ItemOutcome:
     gold_clusters: set[int]
     segments: list[SegmentOutcome] = field(default_factory=list)
     latency_ms: float = 0.0
+    equivalent_clusters: set[int] = field(default_factory=set)  # near-duplicates of gold
+    # one set per gold hadith: its cluster plus its near-duplicates (lenient recall)
+    gold_alternatives: list[set[int]] = field(default_factory=list)
 
     def merged_ranking(self) -> list[int]:
         """Round-robin merge of the segments' rankings, without duplicates."""
@@ -81,6 +87,12 @@ def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
         for s in o.segments
         if s.status == "FOUND" and s.decided_clusters
     ]
+    found_lenient = [
+        (s.decided_clusters[0] in (o.gold_clusters | o.equivalent_clusters))
+        for o in outcomes
+        for s in o.segments
+        if s.status == "FOUND" and s.decided_clusters
+    ]
     lat = np.array([o.latency_ms for o in outcomes]) if outcomes else np.array([0.0])
 
     def mean(xs: list[float]) -> float | None:
@@ -99,6 +111,16 @@ def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
     res["mrr"] = mean([_rr(o) for o in pos])
     res["found_segments"] = len(found)
     res["found_precision"] = mean([float(x) for x in found])
+    res["found_precision_lenient"] = mean([float(x) for x in found_lenient])
+
+    def lenient_recall5(o: ItemOutcome) -> float:
+        alts = o.gold_alternatives or [{g} for g in o.gold_clusters]
+        if not alts:
+            return 0.0
+        top = {c for s in o.segments for c in s.ranked_clusters[:5]}
+        return sum(1.0 for a in alts if a & top) / len(alts)
+
+    res["recall@5_lenient"] = mean([lenient_recall5(o) for o in pos])
     res["coverage"] = mean([float(any_status(o, "FOUND")) for o in pos])
     res["closest_rate"] = mean(
         [float(not any_status(o, "FOUND") and any_status(o, "CLOSEST")) for o in pos]
