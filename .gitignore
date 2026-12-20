@@ -7,10 +7,8 @@ deploy/.env
 *.key
 
 # Data — downloaded by scripts, never committed
-data/raw/
-data/processed/
-data/index/
-data/eval/
+# (raw downloads, index shards, release tarballs, rendered evaluation images)
+data/
 *.parquet
 *.onnx
 models/
