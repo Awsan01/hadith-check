@@ -15,7 +15,6 @@ from typing import Protocol
 import numpy as np
 import pytesseract
 
-from hadith_check.core.text import is_arabic
 from hadith_check.errors import CheckTimeoutError
 from hadith_check.ocr.preprocess import preprocess
 
@@ -100,12 +99,13 @@ class TesseractEngine:
         elif script == "Latin":
             langs = "tur+eng"
         else:
-            # Unknown script: Arabic first (the main use case), then Latin if the result
-            # is not mostly Arabic letters.
-            langs = "ara"
-            text, conf = self._read(pre.image, langs)
-            if is_arabic(text):
-                return OcrResult(text, conf, self.name, langs, pre.skew_deg)
-            langs = "tur+eng"
+            # Unknown script (short texts): read with both model sets and keep the more
+            # confident result. The Arabic model turns Latin text into Arabic-looking
+            # letters, so "is the output Arabic?" is not a usable test.
+            ar_text, ar_conf = self._read(pre.image, "ara")
+            la_text, la_conf = self._read(pre.image, "tur+eng")
+            if la_conf > ar_conf:
+                return OcrResult(la_text, la_conf, self.name, "tur+eng", pre.skew_deg)
+            return OcrResult(ar_text, ar_conf, self.name, "ara", pre.skew_deg)
         text, conf = self._read(pre.image, langs)
         return OcrResult(text, conf, self.name, langs, pre.skew_deg)

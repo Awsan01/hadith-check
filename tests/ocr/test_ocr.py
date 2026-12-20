@@ -102,3 +102,14 @@ def test_preprocess_dark_mode_screenshot() -> None:
     data = render(EN, "en", RenderSpec("dejavu", 30, 900, True, 0, 0, 90), seed=2)
     pre = preprocess(decode_image(data))
     assert pre.inverted
+
+
+@needs_tesseract
+def test_short_latin_line_is_not_read_as_arabic() -> None:
+    from hadith_check.smoke import _png_with_text
+
+    res = TesseractEngine().recognize(
+        decode_image(_png_with_text("Actions are judged by intentions"))
+    )
+    assert "intentions" in res.text.lower()
+    assert res.langs == "tur+eng"
