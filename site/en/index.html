@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hadith Check: check forwarded hadiths against trusted collections</title>
+  <meta name="description" content="Got a hadith in a forwarded message? Check it before you share it.">
+  <link rel="alternate" hreflang="ar" href="../ar/">
+  <link rel="alternate" hreflang="tr" href="../tr/">
+  <link rel="alternate" hreflang="en" href="../en/">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Hadith Check</a>
+  <header class="top">
+    <span class="brand">Hadith Check</span>
+    <nav aria-label="Language"><a href="../ar/" hreflang="ar" lang="ar">العربية</a> · <a href="../tr/" hreflang="tr" lang="tr">Türkçe</a> · <span aria-current="page" lang="en">English</span></nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <h1>Got a hadith in a forwarded message? Check it before you share it.</h1>
+      <p class="lead">Hadith Check is a free Telegram bot. Send or forward a hadith, as text or as a screenshot, in Arabic, Turkish or English. It searches trusted collections and shows the source, the scholars' gradings exactly as recorded, and a published translation.</p>
+      <p><a class="button" href="https://t.me/hadithcheck">Open in Telegram</a></p>
+      <p class="note">@hadithcheck · free · no sign-up · launching soon</p>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <ol class="steps">
+      <li><h3>Send or forward</h3><p>A message, a forwarded post, or a screenshot. In groups, reply to the message with /check.</p></li>
+      <li><h3>We search</h3><p>Three ways at once: by meaning, by rare words and by spelling, across trusted collections in Arabic with Turkish and English translations.</p></li>
+      <li><h3>You get a clear answer</h3><p>Found: one clear match. Closest: possible matches for you to compare. Not found: not in the collections we search.</p></li>
+      <li><h3>Share it politely</h3><p>One tap gives a short, sourced message you can forward to the group the hadith came from.</p></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>What a reply looks like</h2>
+      <p>A real entry, shown exactly as the bot shows it. Here the graders disagree, so every grading is listed with its grader.</p>
+      <figure class="reply">
+        <p class="status">✅ Found: this text matches a hadith in our collections.</p>
+        <p class="title">Sunan Abi Dawud · No. 2</p>
+        <p class="ar-text" lang="ar" dir="rtl">حَدَّثَنَا مُسَدَّدُ بْنُ مُسَرْهَدٍ، حَدَّثَنَا عِيسَى بْنُ يُونُسَ، أَخْبَرَنَا إِسْمَاعِيلُ بْنُ عَبْدِ الْمَلِكِ، عَنْ أَبِي الزُّبَيْرِ، عَنْ جَابِرِ بْنِ عَبْدِ اللَّهِ، أَنَّ النَّبِيَّ صلى الله عليه وسلم كَانَ إِذَا أَرَادَ الْبَرَازَ انْطَلَقَ حَتَّى لاَ يَرَاهُ أَحَدٌ ‏.‏</p>
+        <p class="credit">Data: hadith-api (fawazahmed0), edition ara-abudawud, public domain</p>
+        <p class="label">Gradings as recorded in the source (hadith-api):</p>
+        <ul class="grades" lang="en" dir="ltr">
+          <li>Al-Albani: Sahih</li>
+          <li>Muhammad Muhyi Al-Din Abdul Hamid: Sahih</li>
+          <li>Shuaib Al Arnaut: Sahih Lighairihi</li>
+          <li>Zubair Ali Zai: Daif</li>
+        </ul>
+        <p class="label">Published translation (translator not stated in the source)</p>
+        <p class="tr-text" lang="en">Narrated Jabir ibn Abdullah: When the Prophet (ﷺ) felt the need of relieving himself, he went far off where no one could see him</p>
+        <p class="credit">Data: hadith-api (fawazahmed0), edition eng-abudawud, public domain</p>
+        <p class="fatwa">ℹ️ This is a search result, not a fatwa.</p>
+      </figure>
+    </section>
+
+    <section>
+      <h2>Principles</h2>
+      <ul class="cards">
+      <li><h3>Retrieve, never generate</h3><p>No AI writes any part of an answer. The bot only finds texts that already exist in the sources.</p></li>
+      <li><h3>Exactly as recorded</h3><p>Hadith texts, gradings and translations are shown verbatim, with the grader's name and the source. Gradings are never merged into one verdict.</p></li>
+      <li><h3>Honest when nothing is found</h3><p>"Not found in the collections we search" does not mean the hadith is fabricated. Please ask a qualified scholar.</p></li>
+      <li><h3>A search result, not a fatwa</h3><p>Every reply says so. Questions that need a scholar are listed openly for review.</p></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Sources and credits</h2>
+      <ul>
+        <li>hadith-api by fawazahmed0 (public domain): the six books, Muwatta Malik and three forty-hadith collections, in Arabic with Turkish and English translations.</li>
+        <li>HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths: Arabic v1.8.0, Turkish v1.71.0, English v1.25.0. Shown without modification.</li>
+        <li>Search model BAAI/bge-m3 (MIT) and Tesseract OCR (Apache-2.0). Neither writes text: they only help find it.</li>
+      </ul>
+      <p><a href="https://github.com/Awsan01/hadith-check/blob/main/docs/DATA_SOURCES.md">All versions and terms</a></p>
+    </section>
+
+    <section>
+      <h2>Privacy</h2>
+      <p>By default we store nothing: not your messages, not your images, not your user ID. Logs hold only event types, timings, a salted hash of your user ID and the match status.</p>
+      <p><a href="https://github.com/Awsan01/hadith-check/blob/main/PRIVACY.md">Privacy policy</a></p>
+    </section>
+
+    <section>
+      <h2>Open source</h2>
+      <p>The code, the data pipeline and the evaluation reports are public under the Apache-2.0 license. Native speakers and scholars can help review translations and open questions.</p>
+      <p class="links">
+        <a href="https://github.com/Awsan01/hadith-check">Code on GitHub</a> ·
+        <a href="https://github.com/Awsan01/hadith-check/tree/main/eval/reports">Evaluation reports</a> ·
+        <a href="https://github.com/Awsan01/hadith-check/blob/main/CONTRIBUTING.md">How to help</a>
+      </p>
+    </section>
+  </main>
+  <footer>
+    <p>This is a search result, not a fatwa. Not being found in our collections does not mean a hadith is fabricated.</p>
+    <p class="small">Apache-2.0 · <a href="https://github.com/Awsan01/hadith-check">github.com/Awsan01/hadith-check</a></p>
+  </footer>
+</body>
+</html>

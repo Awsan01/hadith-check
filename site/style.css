@@ -1,0 +1,148 @@
+/* Hadith Check landing page. Logical properties keep the Arabic (RTL) page mirrored. */
+:root {
+  --bg: #fbfaf7;
+  --fg: #1d2521;
+  --muted: #56615b;
+  --accent: #0f6b4f;
+  --accent-fg: #ffffff;
+  --card: #ffffff;
+  --border: #dfe3dd;
+  --reply: #eef5f1;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic",
+    Tahoma, sans-serif;
+  --font-ar: "Noto Naskh Arabic", "Amiri", "Geeza Pro", "Traditional Arabic", "Noto Sans Arabic",
+    serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111614;
+    --fg: #e7ece9;
+    --muted: #a7b2ac;
+    --accent: #4cc39a;
+    --accent-fg: #0b1310;
+    --card: #18201c;
+    --border: #2b3530;
+    --reply: #14231d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+html[lang="ar"] body { font-size: 1.12rem; line-height: 1.85; }
+
+a { color: var(--accent); }
+a:focus-visible, .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.skip {
+  position: absolute;
+  inset-inline-start: -999px;
+}
+.skip:focus { inset-inline-start: 1rem; top: 1rem; background: var(--card); padding: 0.5rem; }
+
+.top, main, footer {
+  max-width: 54rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.brand { font-weight: 700; letter-spacing: 0.01em; }
+.top nav { color: var(--muted); }
+.top nav span[aria-current] { font-weight: 600; color: var(--fg); }
+
+section { padding-block: 1.5rem; }
+
+.hero { padding-block: 3rem 2rem; }
+.hero h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.25; margin: 0 0 1rem; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 42rem; }
+
+.button {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--accent-fg);
+  padding: 0.8rem 1.4rem;
+  border-radius: 0.6rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.button:hover { filter: brightness(1.08); }
+.note, .small { color: var(--muted); font-size: 0.92rem; }
+
+h2 { font-size: 1.45rem; margin: 0 0 0.75rem; }
+h3 { font-size: 1.05rem; margin: 0 0 0.25rem; }
+
+.steps, .cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  /* two columns on wide screens (2 x 2), one on phones */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.steps { counter-reset: step; }
+.steps li, .cards li {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  padding: 1rem 1.1rem;
+}
+.steps li { counter-increment: step; }
+.steps li h3::before {
+  content: counter(step) ". ";
+  color: var(--accent);
+}
+.steps p, .cards p { margin: 0; color: var(--muted); }
+
+.reply {
+  margin: 1rem 0 0;
+  background: var(--reply);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.8rem;
+  padding: 1.1rem 1.25rem;
+}
+.reply p { margin: 0.4rem 0; }
+.reply .status, .reply .title { font-weight: 650; }
+.reply .ar-text {
+  font-family: var(--font-ar);
+  font-size: 1.35rem;
+  line-height: 2.1;
+  text-align: start;
+}
+.reply .tr-text { font-style: normal; }
+.reply .credit { color: var(--muted); font-size: 0.88rem; font-style: italic; }
+html[lang="ar"] .reply .credit { font-style: normal; } /* no italics for Arabic script */
+.reply .label { font-weight: 600; margin-block-start: 0.9rem; }
+.reply .grades { margin: 0.2rem 0; padding-inline-start: 1.25rem; text-align: start; }
+.reply .fatwa { margin-block-start: 1rem; }
+
+footer {
+  border-block-start: 1px solid var(--border);
+  padding-block: 1.5rem 2.5rem;
+  color: var(--muted);
+}
+
+.chooser { text-align: center; padding-block: 4rem; }
+.chooser p { font-size: 1.3rem; }

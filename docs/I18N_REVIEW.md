@@ -6,6 +6,9 @@ Do not edit by hand: change the locale files and re-run the script.
 These are interface strings only. Hadith texts, gradings and translations are
 always shown verbatim from their sources and are never translated by the bot.
 
+The landing page texts (`site/`) live in `scripts/build_site.py` and need the
+same review.
+
 Review status: **not yet reviewed** by native Turkish or Arabic speakers.
 Please open an issue or pull request with corrections. The two safety lines
 (`safety.not_fatwa`, `safety.not_found`) and the share messages need the most
