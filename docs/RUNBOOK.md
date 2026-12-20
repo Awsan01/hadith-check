@@ -76,14 +76,16 @@ Oracle networking: in the instance's VCN security list, allow ingress TCP 22 onl
    dc run --rm cli python -m hadith_check.ingest.cli all
    ```
 
-7. **Load the search index.** Building it on a small CPU takes hours, so it is built on a
-   free Kaggle GPU with `notebooks/build_index_kaggle.ipynb` and attached to a GitHub
-   Release as `hadith-check-index-<tag>.tar` with its SHA-256 in the release notes:
+7. **Load the search index.** Building it on a small CPU takes hours, so it is built once
+   and attached to the GitHub Release as `hadith-check-index-BAAI_bge-m3-5617a9f6.tar`,
+   with its SHA-256 in `SHA256SUMS`: run the *Build index* workflow (Actions, Build index,
+   Run workflow, tag = the release tag; 8 parallel jobs, about 40 minutes), or use
+   `notebooks/build_index_kaggle.ipynb` on a free Kaggle GPU and upload the file. Then:
 
    ```bash
    dc run --rm cli python -m hadith_check.index.cli fetch \
-     --url https://github.com/Awsan01/hadith-check/releases/download/<release>/<file>.tar \
-     --sha256 <sha256 from the release notes>
+     --url https://github.com/Awsan01/hadith-check/releases/download/<tag>/hadith-check-index-BAAI_bge-m3-5617a9f6.tar \
+     --sha256 <sha256 from SHA256SUMS>
    dc run --rm cli python -m hadith_check.index.cli import
    ```
 

@@ -66,7 +66,13 @@ def cmd_encode(args: argparse.Namespace) -> None:
         },
     )
     n_shards = (len(units) + SHARD_SIZE - 1) // SHARD_SIZE
-    todo = [i for i in range(n_shards) if not (out / f"shard-{i:05d}.npz").exists()]
+    # --part K --parts N: this process encodes only the shards i with i % N == K, so
+    # N machines (e.g. CI jobs) can build the index in parallel and merge the files.
+    todo = [
+        i
+        for i in range(n_shards)
+        if i % args.parts == args.part and not (out / f"shard-{i:05d}.npz").exists()
+    ]
     print(f"{len(units)} units in {n_shards} shards; {len(todo)} to encode", flush=True)
     if not todo:
         return
@@ -137,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--threads", type=int, default=None)
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--max-length", type=int, default=512)
+    p.add_argument("--part", type=int, default=0, help="encode only shards i %% parts == part")
+    p.add_argument("--parts", type=int, default=1)
     args = p.parse_args(argv)
     if args.command in ("encode", "all"):
         cmd_encode(args)

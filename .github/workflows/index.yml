@@ -1,0 +1,77 @@
+name: Build index
+
+# Builds the bge-m3 search index on GitHub's runners (8 parallel CPU jobs) and attaches
+# it to a release as hadith-check-index-<model>.tar, with its SHA-256 in the asset
+# list (SHA256SUMS). The server then only fetches and imports it (docs/RUNBOOK.md).
+# Run it by hand after the release exists: Actions, Build index, Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the index to (e.g. v0.1.0-rc.1)"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PARTS: 8
+
+jobs:
+  encode:
+    name: Encode part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --no-dev
+      - name: Download the pinned sources (SHA-256 verified)
+        run: uv run python -m hadith_check.ingest.cli download
+      - name: Encode this part
+        run: |
+          uv run python -m hadith_check.index.cli encode \
+            --part ${{ matrix.part }} --parts "$PARTS" --threads 4 --out index-part
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index-part-${{ matrix.part }}
+          path: index-part/
+          retention-days: 3
+
+  publish:
+    name: Merge and attach to the release
+    needs: encode
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: index-part-*
+          path: parts
+      - name: Merge, check and package
+        id: pack
+        run: |
+          name="BAAI_bge-m3-5617a9f6"
+          mkdir -p "$name"
+          for d in parts/*/; do cp -n "$d"/shard-*.npz "$name"/; cp "$d"/meta.json "$name"/meta.json; done
+          n=$(ls "$name"/shard-*.npz | wc -l)
+          echo "shards: $n"
+          python3 -c "import json,sys; m=json.load(open('$name/meta.json')); import math; need=math.ceil(m['units']/m['shard_size']); sys.exit(0 if need==$n else f'expected {need} shards, got $n')"
+          tar -cf "hadith-check-index-$name.tar" "$name"
+          sha256sum "hadith-check-index-$name.tar" | tee SHA256SUMS
+          echo "file=hadith-check-index-$name.tar" >> "$GITHUB_OUTPUT"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.tag }}" "${{ steps.pack.outputs.file }}" SHA256SUMS \
+            --clobber --repo "$GITHUB_REPOSITORY"
