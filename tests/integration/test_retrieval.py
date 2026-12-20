@@ -97,3 +97,28 @@ def test_split_separates_two_pasted_hadiths(engine: Engine) -> None:
     ]
     # A single hadith is never split.
     assert len(search_segments(r, a, split_merged=True)) == 1
+
+
+class ReverseReranker:
+    """Scores passages so that the fused order is reversed (to test the plumbing)."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, int]] = []
+
+    def score(self, query: str, passages: list[str]) -> list[float]:
+        self.calls.append((query, len(passages)))
+        return [i / max(1, len(passages)) for i in range(len(passages))]
+
+
+def test_reranker_reorders_top_candidates(engine: Engine) -> None:
+    base = HybridRetriever(engine, FakeEncoder(), MODEL)
+    q = "كان إذا أراد البراز انطلق حتى لا يراه أحد"
+    plain = [c.cluster_id for c in base.search(q).candidates]
+    rr = ReverseReranker()
+    reranked = HybridRetriever(engine, FakeEncoder(), MODEL, reranker=rr, rerank_top=10)
+    res = reranked.search(q)
+    head = min(10, len(plain))
+    assert [c.cluster_id for c in res.candidates][:head] == list(reversed(plain[:head]))
+    assert all(c.rerank is not None for c in res.candidates[:head])
+    assert rr.calls[0][1] == head
+    assert "rerank" in res.timings_ms

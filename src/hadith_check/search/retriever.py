@@ -15,18 +15,23 @@ from sqlalchemy import Connection, Engine, text
 from hadith_check.core.decision import Candidate
 from hadith_check.core.fusion import rrf
 from hadith_check.core.normalize import normalize
-from hadith_check.core.text import embedding_text
+from hadith_check.core.text import detect_lang, embedding_text
 from hadith_check.index.store import format_dense, format_sparse
 
 __all__ = ["Encoder", "HybridRetriever", "SearchResult"]
 
 TOP_K = 50
+RERANK_TOP = 10
 TRGM_THRESHOLD = 0.3
 EF_SEARCH = 100
 
 
 class Encoder(Protocol):
     def encode(self, texts: list[str], batch_size: int = ...) -> object: ...
+
+
+class Reranker(Protocol):
+    def score(self, query: str, passages: list[str]) -> list[float]: ...
 
 
 @dataclass(slots=True)
@@ -84,6 +89,16 @@ _TRGM_SQL = text(
 )
 
 
+_RERANK_TEXT_SQL = text(
+    """
+    SELECT t.hadith_id, (t.lang = :lang) AS preferred, t.matn
+    FROM hadith_texts t
+    WHERE t.hadith_id = ANY(:ids) AND t.role IN ('original', 'translation')
+      AND (t.lang = :lang OR t.role = 'original')
+    ORDER BY t.hadith_id, preferred DESC, t.role
+    """
+)
+
 _VOCAB_SQL = text(
     """
     SELECT t.matn_search FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
@@ -98,11 +113,41 @@ def _hits(conn: Connection, sql: object, params: dict[str, object]) -> list[_Hit
 
 
 class HybridRetriever:
-    def __init__(self, engine: Engine, encoder: Encoder, model: str, k: int = TOP_K) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        encoder: Encoder,
+        model: str,
+        k: int = TOP_K,
+        reranker: Reranker | None = None,
+        rerank_top: int = RERANK_TOP,
+    ) -> None:
         self.engine = engine
         self.encoder = encoder
         self.model = model
         self.k = k
+        self.reranker = reranker
+        self.rerank_top = rerank_top
+
+    def _rerank(self, query: str, candidates: list[Candidate]) -> list[Candidate]:
+        """Re-order the top candidates with the cross-encoder (texts in the query's
+        language when published, otherwise the Arabic matn)."""
+        if self.reranker is None:
+            return candidates
+        head, tail = candidates[: self.rerank_top], candidates[self.rerank_top :]
+        lang = detect_lang(query).value
+        ids = [c.hadith_ids[0] for c in head]
+        with self.engine.connect() as conn:
+            rows = conn.execute(_RERANK_TEXT_SQL, {"ids": ids, "lang": lang}).all()
+        best: dict[int, str] = {}
+        for hid, _pref, matn in rows:  # ordered: preferred language first
+            best.setdefault(int(hid), str(matn))
+        passages = [best.get(c.hadith_ids[0], "") for c in head]
+        scores = self.reranker.score(embedding_text(query), passages)
+        for c, sc in zip(head, scores, strict=True):
+            c.rerank = float(sc)
+        head.sort(key=lambda c: -(c.rerank or 0.0))
+        return head + tail
 
     def vocabulary(self, cluster_id: int) -> set[str]:
         """Normalized words of every indexed text of a cluster (all languages)."""
@@ -178,5 +223,9 @@ class HybridRetriever:
             )
             for cid, score in rrf(rankings)
         ]
+        if self.reranker is not None and candidates:
+            t = time.perf_counter()
+            candidates = self._rerank(query, candidates)
+            timings["rerank"] = (time.perf_counter() - t) * 1000
         timings["total"] = (time.perf_counter() - t0) * 1000
         return SearchResult(candidates, timings)

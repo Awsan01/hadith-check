@@ -196,14 +196,24 @@ def cmd_generate(engine: Engine) -> None:
 
 
 def cmd_eval(
-    engine: Engine, model: str, threads: int, split_merged: bool = False, install: bool = True
+    engine: Engine,
+    model: str,
+    threads: int,
+    split_merged: bool = False,
+    install: bool = True,
+    rerank: bool = False,
 ) -> None:
     import torch
 
     from hadith_check.embed.bge_m3 import BgeM3Encoder
 
     torch.set_num_threads(threads)
-    retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model)
+    reranker = None
+    if rerank:
+        from hadith_check.embed.reranker import BgeReranker
+
+        reranker = BgeReranker()
+    retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model, reranker=reranker)
     heldout_keys = set(json.loads((DATASETS / "heldout_keys.json").read_text()))
     dev, test = _load_split("dev"), _load_split("test")
     all_gold = {k for it in dev + test for k in it.gold_hadith_ids}
@@ -282,12 +292,17 @@ def cmd_eval(
         "thresholds": th.to_dict(),
         "calibration": cal,
         "split_merged": split_merged,
+        "reranker": rerank,
         "gates": gates,
         "test": {"overall": overall, **groups},
         "stage_latency_ms": stage,
     }
     REPORTS.mkdir(parents=True, exist_ok=True)
-    stem = now.strftime("%Y-%m-%d") + ("-split" if split_merged else "")
+    stem = (
+        now.strftime("%Y-%m-%d")
+        + ("-split" if split_merged else "")
+        + ("-rerank" if rerank else "")
+    )
     (REPORTS / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (REPORTS / f"{stem}.md").write_text(render_markdown(report))
     print(json.dumps(gates, indent=2))
@@ -307,6 +322,8 @@ def render_markdown(r: dict) -> str:  # type: ignore[type-arg]
     seg_mode = "paragraphs, lists and quotes"
     if r.get("split_merged"):
         seg_mode += ", plus splitting of pasted hadiths (core/split.py)"
+    if r.get("reranker"):
+        seg_mode += "; candidates re-ordered by bge-reranker-v2-m3"
     return f"""# Evaluation report — {r["date"][:10]}
 
 Commit `{r["commit"]}` · model `{r["model"]}` · corpus {r["corpus"]["hadiths"]} hadiths,
@@ -561,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("command", choices=["generate", "eval", "generate-ocr", "eval-ocr"])
     p.add_argument("--threads", type=int, default=EVAL_THREADS)
     p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
+    p.add_argument("--rerank", action="store_true", help="use the bge-reranker-v2-m3")
     p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
     args = p.parse_args(argv)
     settings = get_settings()
@@ -574,7 +592,14 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "eval-ocr":
         cmd_eval_ocr(engine, MODEL_TAG, args.threads, args.split)
     else:
-        cmd_eval(engine, MODEL_TAG, args.threads, args.split, install=not args.no_install)
+        cmd_eval(
+            engine,
+            MODEL_TAG,
+            args.threads,
+            args.split,
+            install=not args.no_install,
+            rerank=args.rerank,
+        )
     return 0
 
 

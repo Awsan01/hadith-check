@@ -31,6 +31,7 @@ class Candidate:
     sparse: float = 0.0  # best sparse inner product
     lexical: float = 0.0  # best trigram word similarity on the normalized matn
     ranks: dict[str, int] = field(default_factory=dict)  # per-signal rank (1-based)
+    rerank: float | None = None  # cross-encoder relevance 0..1, when the reranker is on
 
 
 @dataclass(frozen=True, slots=True)

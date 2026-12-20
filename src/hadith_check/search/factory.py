@@ -20,7 +20,12 @@ def build_service(settings: Settings) -> CheckService:
 
     engine = create_engine(settings.sqlalchemy_url(), pool_pre_ping=True)
     encoder = BgeM3Encoder(threads=settings.model_threads)
-    retriever = HybridRetriever(engine, encoder, MODEL_TAG)
+    reranker = None
+    if settings.reranker_enabled:
+        from hadith_check.embed.reranker import BgeReranker
+
+        reranker = BgeReranker()
+    retriever = HybridRetriever(engine, encoder, MODEL_TAG, reranker=reranker)
     ocr = TesseractEngine(timeout=settings.image_timeout_seconds)
     return CheckService(
         engine,
