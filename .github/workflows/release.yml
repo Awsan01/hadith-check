@@ -36,7 +36,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -62,6 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" --verify-tag --generate-notes \
+          pre=""
+          case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" --verify-tag --generate-notes $pre \
             --title "Hadith Check ${GITHUB_REF_NAME}" \
             --notes-file <(printf 'Image: `%s:%s` (linux/amd64, linux/arm64)\n\nSee docs/RUNBOOK.md to deploy.\n' "$IMAGE" "${GITHUB_REF_NAME#v}")
