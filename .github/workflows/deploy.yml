@@ -1,0 +1,79 @@
+name: Deploy
+
+# Deploys a released image to the server over SSH, then runs the smoke test.
+# Runs when a release is published, or manually (choose the image tag).
+#
+# Repository secrets (set by the owner, e.g. `gh secret set DEPLOY_HOST`):
+#   DEPLOY_HOST         server address
+#   DEPLOY_USER         the deploy user created by deploy/bootstrap.sh
+#   DEPLOY_SSH_KEY      private key for that user (ed25519, no passphrase)
+#   DEPLOY_KNOWN_HOSTS  output of `ssh-keyscan -t ed25519 <host>` (pins the host key)
+# The application secrets live only on the server, in /opt/hadith-check/.env.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy (e.g. 0.1.0 or latest)"
+        required: true
+        default: latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      APP_DIR: /opt/hadith-check
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
+      - name: Upload deployment files
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          scp -i ~/.ssh/id_deploy -r deploy/compose.yaml deploy/Caddyfile deploy/postgres \
+            deploy/backup.sh "$USER@$HOST:$APP_DIR/"
+      - name: Pull and restart
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}"
+          ssh -i ~/.ssh/id_deploy "$USER@$HOST" bash -s -- "$APP_DIR" "$image" <<'EOF'
+          set -euo pipefail
+          cd "$1"
+          chmod +x backup.sh postgres/init.sh
+          # Remember the running image for a quick rollback (docs/RUNBOOK.md).
+          grep -E '^HADITH_CHECK_IMAGE=' .env > .previous-image || true
+          sed -i "s|^HADITH_CHECK_IMAGE=.*|HADITH_CHECK_IMAGE=$2|" .env
+          profiles=""
+          if grep -qE '^BOT_MODE=webhook' .env; then profiles="--profile webhook"; fi
+          docker compose -f compose.yaml $profiles pull --quiet
+          docker compose -f compose.yaml $profiles up -d --remove-orphans
+          docker image prune -f > /dev/null
+          EOF
+      - name: Smoke test
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$USER@$HOST" \
+            "cd $APP_DIR && docker compose -f compose.yaml exec -T api python -m hadith_check.smoke --wait-ready 300"
