@@ -60,15 +60,24 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [ ] Load test against the full stack (needs the built index)
 
 ## M6 — Live
-- [ ] `deploy/bootstrap.sh`, deploy workflow, smoke test, `docs/RUNBOOK.md`
-- [ ] Bot profile/commands in AR/TR/EN
-- [ ] Landing page (GitHub Pages, AR RTL/TR/EN)
-- [ ] CITATION.cff, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY
-- [ ] Release `v0.1.0`
+- [x] `deploy/bootstrap.sh` (Docker, firewall, unattended upgrades, swap, deploy user,
+      nightly backups), `deploy/backup.sh`
+- [x] Deploy workflow (SSH, pinned host key, pull, restart, smoke test; off until
+      `DEPLOY_ENABLED=true`), smoke test in the image, `docs/RUNBOOK.md`
+- [x] Bot profile command (commands and descriptions in AR/TR/EN)
+- [x] Landing page (GitHub Pages, AR RTL/TR/EN)
+- [x] CITATION.cff, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG
+- [ ] Release `v0.1.0` (release candidate first; final once the bot is live)
+- [ ] Owner: server, bot token, secrets, repo public + Pages + secret scanning, first deploy
 
-## M7 — Next steps (ask first)
-Segmentation of multi-hadith messages, reranker, scholar-reviewed fabricated list,
-`/donate` + `/forget`, Dorar adapter, WhatsApp Cloud API, bge-m3 fine-tuning.
+## M7 — Next steps
+- [x] Separate several hadiths pasted into one paragraph (`core/split.py`, behind
+      `SPLIT_MERGED`; default decided by the evaluation)
+- [x] Optional reranker (bge-reranker-v2-m3, behind `RERANKER_ENABLED`, off)
+- [ ] Needs the owner's approval first (rules): scholar-reviewed list of fabricated
+      hadiths, `/donate` + `/forget`, Dorar adapter, WhatsApp Cloud API
+- [ ] Hand-labelled set of real forwards; comparison with general AI assistants;
+      bge-m3 fine-tuning (research)
 
 ## Release gates (v0.1)
 - Recall@5 ≥ 0.90 on Arabic exact + partial

@@ -1,0 +1,34 @@
+{
+  "decision_rule": "model",
+  "found_lexical": 0.8,
+  "found_dense": 0.85,
+  "found_margin": 0.05,
+  "closest_dense": 0.7,
+  "closest_lexical": 0.5,
+  "max_closest": 3,
+  "model": {
+    "dense": 1.479275,
+    "sparse": -0.460348,
+    "lexical": 6.076917,
+    "dense_margin": 0.191061,
+    "sparse_margin": -0.775178,
+    "lexical_margin": 5.949838,
+    "agree": 2.387062,
+    "lexical_ties": -1.428892,
+    "rrf_margin": 0.587267,
+    "bias": -6.351718
+  },
+  "found_prob": 0.7209,
+  "closest_prob": 0.4662,
+  "calibration": {
+    "dev_segments": 740.0,
+    "dev_found_correct": 425.0,
+    "dev_found_precision": 0.9703196347031964,
+    "target_precision": 0.97,
+    "negative_keep": 0.9,
+    "folds": 5.0
+  },
+  "embedding_model": "BAAI/bge-m3@5617a9f6",
+  "calibrated_on": "dev",
+  "split_merged": false
+}
