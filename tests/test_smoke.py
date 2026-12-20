@@ -41,5 +41,5 @@ def test_failures_are_reported() -> None:
     ) as http:
         results = run_checks(http, wait_ready=1)
     failed = {r["check"]: r["problem"] for r in results if not r["ok"]}
-    assert set(failed) == {"known_arabic_found", "not_hadith_not_found"}
+    assert set(failed) == {"known_arabic_matched", "not_hadith_not_found"}
     assert "expected NOT_FOUND" in failed["not_hadith_not_found"]

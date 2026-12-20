@@ -21,7 +21,8 @@ __all__ = ["main", "run_checks"]
 
 KNOWN_AR = "إنما الأعمال بالنيات وإنما لكل امرئ ما نوى"
 KNOWN_KEY = "hadith-api:bukhari:1"
-KNOWN_TR = "Ameller ancak niyetlere göredir. Herkese niyet ettiği şey vardır."
+# Verbatim from the published Turkish translation of Bukhari 1 (hadith-api tur-bukhari).
+KNOWN_TR = "Ameller niyetlere göredir ve herkes için niyet ettiğinin karşılığı vardır."
 NOT_HADITH = "Happy Friday everyone, have a wonderful weekend and drink enough water"
 
 
@@ -70,11 +71,13 @@ def run_checks(http: httpx.Client, wait_ready: float = 120.0) -> list[dict[str, 
             time.sleep(3)
 
     def known_arabic() -> str | None:
+        # This hadith is in several collections with slightly different wording, so the
+        # conservative decision may answer CLOSEST; Bukhari 1 must be among the matches.
         r = http.post("/v1/check", json={"text": KNOWN_AR, "lang": "ar"})
         r.raise_for_status()
         seg = r.json()["segments"][0]
-        if seg["status"] != "FOUND":
-            return f"expected FOUND, got {seg['status']}"
+        if seg["status"] not in ("FOUND", "CLOSEST"):
+            return f"expected a match, got {seg['status']}"
         keys = {h["key"] for m in seg["matches"] for h in m["hadiths"]}
         return None if KNOWN_KEY in keys else f"{KNOWN_KEY} not among {sorted(keys)}"
 
@@ -99,7 +102,7 @@ def run_checks(http: httpx.Client, wait_ready: float = 120.0) -> list[dict[str, 
 
     check("healthz", healthz)
     check("readyz", readyz)
-    check("known_arabic_found", known_arabic)
+    check("known_arabic_matched", known_arabic)
     check("known_turkish_matched", known_turkish)
     check("not_hadith_not_found", not_hadith)
     check("image_ocr_roundtrip", image)
