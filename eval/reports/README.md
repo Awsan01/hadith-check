@@ -32,5 +32,10 @@ hadiths as not-in-corpus negatives.
    coverage **0.79**, NOT_FOUND accuracy **0.87**; all three gates pass. On dev
    (out-of-fold) the model produced 425 correct FOUND answers at precision 0.97, against
    246 for the threshold rule.
-4. **Splitting of pasted hadiths** (M7), `2026-12-20-split.md`: evaluated as a variant;
-   see the comparison in that report.
+4. **Splitting of pasted hadiths** (M7), `2026-12-20-split.md`, with its own decision
+   model fitted on dev. Merged messages improve (Recall@5 0.76 to 0.81, coverage 0.66 to
+   0.75, FOUND precision 0.956 to 0.973), but NOT_FOUND accuracy on texts that are not in
+   the corpus drops from 0.844 to 0.778 and p95 latency rises from 1.3 s to 1.6 s.
+   Because an honest "not found" matters more than covering pasted messages, splitting
+   stays **off by default** (`SPLIT_MERGED=false`); the decision model of row 3 is the
+   one installed.

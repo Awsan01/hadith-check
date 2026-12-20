@@ -26,7 +26,11 @@ of an answer.
   what is shown); heuristic isnad/matn split.
 - Hybrid retrieval: bge-m3 dense vectors (pgvector HNSW), bge-m3 sparse weights
   (sparsevec), character trigrams (pg_trgm), fused with Reciprocal Rank Fusion.
-- FOUND / CLOSEST / NOT_FOUND decision calibrated on a dev set for FOUND precision.
+- FOUND / CLOSEST / NOT_FOUND decision: a 9-feature logistic model of "the top candidate
+  is right", fitted on a dev set with out-of-fold cut-offs (no language model).
+- Text evaluation (1,280 test items, `eval/reports/2026-12-20.md`): FOUND precision
+  0.958, Recall@5 0.941 overall and 0.955 on Arabic exact/partial quotes, coverage 0.79,
+  NOT_FOUND accuracy 0.87, p95 latency 1.3 s; all v0.1 gates pass.
 - OCR for screenshots: OpenCV preprocessing and Tesseract (ara, tur, eng). No language
   or vision-language model is used for OCR.
 

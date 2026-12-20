@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-20T02:05:24+00:00",
+  "commit": "c2aad71",
+  "model": "BAAI/bge-m3@5617a9f6",
+  "corpus": {
+    "hadiths": 40094,
+    "chunks": 128197,
+    "texts": 146849
+  },
+  "datasets": {
+    "dev": 640,
+    "test": 1280,
+    "heldout_hadiths": 295
+  },
+  "environment": {
+    "cpu": "x86_64",
+    "cpus_visible": 4,
+    "torch_threads": 2,
+    "python": "3.12.3"
+  },
+  "peak_rss_mb": 3121,
+  "thresholds": {
+    "found_lexical": 0.8,
+    "found_dense": 0.85,
+    "found_margin": 0.05,
+    "closest_dense": 0.7,
+    "closest_lexical": 0.5,
+    "max_closest": 3,
+    "model": {
+      "dense": 2.132528,
+      "sparse": -0.639799,
+      "lexical": 6.819646,
+      "dense_margin": -0.488902,
+      "sparse_margin": -1.107533,
+      "lexical_margin": 6.365419,
+      "agree": 2.12657,
+      "lexical_ties": -1.406382,
+      "rrf_margin": 0.419557,
+      "bias": -7.550183
+    },
+    "found_prob": 0.7302,
+    "closest_prob": 0.3373
+  },
+  "calibration": {
+    "dev_segments": 788.0,
+    "dev_found_correct": 438.0,
+    "dev_found_precision": 0.9711751662971175,
+    "target_precision": 0.97,
+    "negative_keep": 0.9,
+    "folds": 5.0
+  },
+  "split_merged": true,
+  "reranker": false,
+  "decision_rule": "model",
+  "gates": {
+    "recall@5_ar_exact_partial": {
+      "value": 0.9575,
+      "threshold": 0.9,
+      "pass": true
+    },
+    "found_precision": {
+      "value": 0.9547900968783638,
+      "threshold": 0.95,
+      "pass": true
+    },
+    "latency_p95_text_ms": {
+      "value": 1614.2296302987234,
+      "threshold": 3000.0,
+      "pass": true
+    }
+  },
+  "test": {
+    "overall": {
+      "items": 1280,
+      "positives": 1060,
+      "negatives": 220,
+      "recall@1": 0.8174528301886792,
+      "recall@5": 0.9452830188679245,
+      "recall@10": 0.969811320754717,
+      "mrr": 0.86740237919067,
+      "found_segments": 929,
+      "found_precision": 0.9547900968783638,
+      "found_precision_lenient": 0.961248654467169,
+      "recall@5_lenient": 0.9476415094339623,
+      "coverage": 0.7877358490566038,
+      "closest_rate": 0.0669811320754717,
+      "closest_has_gold": 0.9014084507042254,
+      "not_found_accuracy": 0.8181818181818182,
+      "false_found_on_negatives": 0.11363636363636363,
+      "latency_p50_ms": 499.60506449951936,
+      "latency_p95_ms": 1614.2296302987234
+    },
+    "match_type": {
+      "exact": {
+        "items": 160,
+        "positives": 160,
+        "negatives": 0,
+        "recall@1": 0.8625,
+        "recall@5": 0.9625,
+        "recall@10": 0.9875,
+        "mrr": 0.881530841503268,
+        "found_segments": 135,
+        "found_precision": 0.9777777777777777,
+        "found_precision_lenient": 0.9777777777777777,
+        "recall@5_lenient": 0.9625,
+        "coverage": 0.8375,
+        "closest_rate": 0.075,
+        "closest_has_gold": 0.8333333333333334,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 516.6473529998257,
+        "latency_p95_ms": 1228.7345106996324
+      },
+      "merged": {
+        "items": 100,
+        "positives": 100,
+        "negatives": 0,
+        "recall@1": 0.625,
+        "recall@5": 0.81,
+        "recall@10": 0.84,
+        "mrr": 0.7865833333333333,
+        "found_segments": 110,
+        "found_precision": 0.9727272727272728,
+        "found_precision_lenient": 0.9818181818181818,
+        "recall@5_lenient": 0.815,
+        "coverage": 0.75,
+        "closest_rate": 0.07,
+        "closest_has_gold": 1.0,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 1030.6095095002092,
+        "latency_p95_ms": 2087.4132919004296
+      },
+      "not_hadith": {
+        "items": 40,
+        "positives": 0,
+        "negatives": 40,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 0,
+        "found_precision": null,
+        "found_precision_lenient": null,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 1.0,
+        "false_found_on_negatives": 0.0,
+        "latency_p50_ms": 279.96798849926563,
+        "latency_p95_ms": 366.5010455502852
+      },
+      "not_in_corpus": {
+        "items": 180,
+        "positives": 0,
+        "negatives": 180,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 25,
+        "found_precision": 0.0,
+        "found_precision_lenient": 0.0,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 0.7777777777777778,
+        "false_found_on_negatives": 0.1388888888888889,
+        "latency_p50_ms": 624.6417835000102,
+        "latency_p95_ms": 1961.0590330999003
+      },
+      "partial": {
+        "items": 240,
+        "positives": 240,
+        "negatives": 0,
+        "recall@1": 0.7916666666666666,
+        "recall@5": 0.9541666666666667,
+        "recall@10": 0.9833333333333333,
+        "mrr": 0.8553687169312169,
+        "found_segments": 183,
+        "found_precision": 0.9617486338797814,
+        "found_precision_lenient": 0.9836065573770492,
+        "recall@5_lenient": 0.9541666666666667,
+        "coverage": 0.75,
+        "closest_rate": 0.075,
+        "closest_has_gold": 0.8333333333333334,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 510.7382434998726,
+        "latency_p95_ms": 1242.1635714999852
+      },
+      "reworded": {
+        "items": 240,
+        "positives": 240,
+        "negatives": 0,
+        "recall@1": 0.7625,
+        "recall@5": 0.9458333333333333,
+        "recall@10": 0.9791666666666666,
+        "mrr": 0.8371511243386244,
+        "found_segments": 157,
+        "found_precision": 0.9936305732484076,
+        "found_precision_lenient": 1.0,
+        "recall@5_lenient": 0.9541666666666667,
+        "coverage": 0.6458333333333334,
+        "closest_rate": 0.12083333333333333,
+        "closest_has_gold": 0.9655172413793104,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 507.658771000024,
+        "latency_p95_ms": 1138.6841592500787
+      },
+      "translated": {
+        "items": 320,
+        "positives": 320,
+        "negatives": 0,
+        "recall@1": 0.915625,
+        "recall@5": 0.971875,
+        "recall@10": 0.984375,
+        "mrr": 0.9173077876984127,
+        "found_segments": 319,
+        "found_precision": 0.9905956112852664,
+        "found_precision_lenient": 0.9905956112852664,
+        "recall@5_lenient": 0.971875,
+        "coverage": 0.909375,
+        "closest_rate": 0.015625,
+        "closest_has_gold": 0.8,
+        "not_found_accuracy": null,
+        "false_found_on_negatives": null,
+        "latency_p50_ms": 379.7254034998332,
+        "latency_p95_ms": 1212.9573439000526
+      }
+    },
+    "lang": {
+      "ar": {
+        "items": 853,
+        "positives": 740,
+        "negatives": 113,
+        "recall@1": 0.775,
+        "recall@5": 0.9337837837837838,
+        "recall@10": 0.9635135135135136,
+        "mrr": 0.8458216619981326,
+        "found_segments": 597,
+        "found_precision": 0.9564489112227805,
+        "found_precision_lenient": 0.966499162479062,
+        "recall@5_lenient": 0.9371621621621622,
+        "coverage": 0.7351351351351352,
+        "closest_rate": 0.0891891891891892,
+        "closest_has_gold": 0.9090909090909091,
+        "not_found_accuracy": 0.8053097345132744,
+        "false_found_on_negatives": 0.10619469026548672,
+        "latency_p50_ms": 536.2860490004095,
+        "latency_p95_ms": 1658.0614229998898
+      },
+      "en": {
+        "items": 214,
+        "positives": 160,
+        "negatives": 54,
+        "recall@1": 0.9,
+        "recall@5": 0.9625,
+        "recall@10": 0.9875,
+        "mrr": 0.9037822420634921,
+        "found_segments": 160,
+        "found_precision": 0.925,
+        "found_precision_lenient": 0.925,
+        "recall@5_lenient": 0.9625,
+        "coverage": 0.9,
+        "closest_rate": 0.0125,
+        "closest_has_gold": 1.0,
+        "not_found_accuracy": 0.7777777777777778,
+        "false_found_on_negatives": 0.16666666666666666,
+        "latency_p50_ms": 363.99242549941846,
+        "latency_p95_ms": 1226.2041261498778
+      },
+      "tr": {
+        "items": 213,
+        "positives": 160,
+        "negatives": 53,
+        "recall@1": 0.93125,
+        "recall@5": 0.98125,
+        "recall@10": 0.98125,
+        "mrr": 0.9308333333333334,
+        "found_segments": 172,
+        "found_precision": 0.9767441860465116,
+        "found_precision_lenient": 0.9767441860465116,
+        "recall@5_lenient": 0.98125,
+        "coverage": 0.91875,
+        "closest_rate": 0.01875,
+        "closest_has_gold": 0.6666666666666666,
+        "not_found_accuracy": 0.8867924528301887,
+        "false_found_on_negatives": 0.07547169811320754,
+        "latency_p50_ms": 409.4164880007156,
+        "latency_p95_ms": 1559.0283313998953
+      }
+    }
+  },
+  "stage_latency_ms": {
+    "encode": {
+      "p50": 172.55221249979513,
+      "p95": 345.3189631505665
+    },
+    "dense": {
+      "p50": 15.959478500917612,
+      "p95": 19.851604499672245
+    },
+    "sparse": {
+      "p50": 28.66595950035844,
+      "p95": 39.5042428994202
+    },
+    "lexical": {
+      "p50": 210.37160900050367,
+      "p95": 556.1792566000803
+    },
+    "total": {
+      "p50": 441.0868869990736,
+      "p95": 855.2854948997264
+    }
+  }
+}
