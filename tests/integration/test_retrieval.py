@@ -77,3 +77,23 @@ def test_pipeline_found_and_not_found(engine: Engine) -> None:
     assert found[0].decision.status is Status.FOUND
     none = check(r, "Please do not park in front of the warehouse gate today", th)
     assert none[0].decision.status is Status.NOT_FOUND
+
+
+def test_split_separates_two_pasted_hadiths(engine: Engine) -> None:
+    from hadith_check.search.pipeline import search_segments
+
+    r = HybridRetriever(engine, FakeEncoder(), MODEL)
+    a = "إنما الأعمال بالنيات وإنما لكل امرئ ما نوى فمن كانت هجرته إلى دنيا يصيبها"
+    b = "كان إذا أراد البراز انطلق حتى لا يراه أحد من الناس في الطريق"
+    merged = f"{a} {b}"
+    plain = search_segments(r, merged, split_merged=False)
+    assert len(plain) == 1
+    parts = search_segments(r, merged, split_merged=True)
+    assert len(parts) == 2
+    tops = [res.candidates[0].cluster_id for _, res in parts]
+    assert tops == [
+        _cluster(engine, "hadith-api:bukhari:1"),
+        _cluster(engine, "hadith-api:abudawud:2"),
+    ]
+    # A single hadith is never split.
+    assert len(search_segments(r, a, split_merged=True)) == 1

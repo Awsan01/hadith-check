@@ -84,6 +84,14 @@ _TRGM_SQL = text(
 )
 
 
+_VOCAB_SQL = text(
+    """
+    SELECT t.matn_search FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
+    WHERE h.cluster_id = :cid AND t.role IN ('original', 'translation')
+    """
+)
+
+
 def _hits(conn: Connection, sql: object, params: dict[str, object]) -> list[_Hit]:
     rows = conn.execute(sql, params)  # type: ignore[call-overload]
     return [_Hit(int(r[0]), int(r[1]), float(r[2])) for r in rows]
@@ -95,6 +103,12 @@ class HybridRetriever:
         self.encoder = encoder
         self.model = model
         self.k = k
+
+    def vocabulary(self, cluster_id: int) -> set[str]:
+        """Normalized words of every indexed text of a cluster (all languages)."""
+        with self.engine.connect() as conn:
+            rows = conn.execute(_VOCAB_SQL, {"cid": cluster_id}).scalars()
+            return {w for text in rows for w in text.split()}
 
     def search(self, query: str, exclude_clusters: Collection[int] = ()) -> SearchResult:
         timings: dict[str, float] = {}

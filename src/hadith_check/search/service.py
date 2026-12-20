@@ -33,16 +33,18 @@ class CheckService:
         thresholds: Thresholds,
         model: str,
         ocr: OcrEngine | None = None,
+        split_merged: bool = False,
     ) -> None:
         self.engine = engine
         self.ocr = ocr
+        self.split_merged = split_merged
         self.retriever = retriever
         self.thresholds = thresholds
         self.model = model
 
     def check(self, message: str, lang: LangCode) -> CheckResponse:
         t0 = time.perf_counter()
-        results = check(self.retriever, message, self.thresholds)
+        results = check(self.retriever, message, self.thresholds, split_merged=self.split_merged)
         decided = [c for r in results for c in r.decision.candidates]
         prefer = {c.cluster_id: c.hadith_ids for c in decided}
         with self.engine.connect() as conn:

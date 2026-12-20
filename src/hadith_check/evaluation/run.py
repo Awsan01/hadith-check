@@ -24,7 +24,6 @@ from sqlalchemy import Engine, create_engine, text
 
 from hadith_check.config import get_settings
 from hadith_check.core.decision import Candidate, Thresholds, decide, margin
-from hadith_check.core.segment import segment
 from hadith_check.evaluation.calibrate import SegmentFeatures, calibrate
 from hadith_check.evaluation.datasets import EvalItem, read_jsonl, write_jsonl
 from hadith_check.evaluation.generate import GenConfig, generate, load_corpus
@@ -34,6 +33,7 @@ from hadith_check.evaluation.metrics import (
     summarize,
     summarize_groups,
 )
+from hadith_check.search.pipeline import search_segments
 from hadith_check.search.retriever import HybridRetriever
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -76,7 +76,11 @@ def _load_split(split: str) -> list[EvalItem]:
 
 
 def search_items(
-    retriever: HybridRetriever, items: list[EvalItem], exclude: set[int], label: str
+    retriever: HybridRetriever,
+    items: list[EvalItem],
+    exclude: set[int],
+    label: str,
+    split_merged: bool = False,
 ) -> list[Searched]:
     out: list[Searched] = []
     t_start = time.time()
@@ -84,8 +88,7 @@ def search_items(
         t0 = time.perf_counter()
         segs = []
         timings = []
-        for seg in segment(it.input_text or ""):
-            res = retriever.search(seg, exclude_clusters=exclude)
+        for seg, res in search_segments(retriever, it.input_text or "", exclude, split_merged):
             segs.append((seg, res.candidates))
             timings.append(res.timings_ms)
         out.append(Searched(it, segs, (time.perf_counter() - t0) * 1000, timings))
@@ -192,7 +195,9 @@ def cmd_generate(engine: Engine) -> None:
     print(f"held out {len(heldout)} hadiths")
 
 
-def cmd_eval(engine: Engine, model: str, threads: int) -> None:
+def cmd_eval(
+    engine: Engine, model: str, threads: int, split_merged: bool = False, install: bool = True
+) -> None:
     import torch
 
     from hadith_check.embed.bge_m3 import BgeM3Encoder
@@ -206,17 +211,24 @@ def cmd_eval(engine: Engine, model: str, threads: int) -> None:
     exclude = set(_clusters_of(engine, heldout_keys).values())
 
     retriever.search("warm up")  # load caches before timing
-    dev_s = search_items(retriever, dev, exclude, "dev")
+    dev_s = search_items(retriever, dev, exclude, "dev", split_merged)
     feats = [
         f
         for s in dev_s
         for f in _features(s, {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map})
     ]
     th, cal = calibrate(feats)
-    payload = {**th.to_dict(), "calibration": cal, "model": model, "calibrated_on": "dev"}
-    THRESHOLDS.write_text(json.dumps(payload, indent=2) + "\n")
+    payload = {
+        **th.to_dict(),
+        "calibration": cal,
+        "model": model,
+        "calibrated_on": "dev",
+        "split_merged": split_merged,
+    }
+    if install:
+        THRESHOLDS.write_text(json.dumps(payload, indent=2) + "\n")
 
-    test_s = search_items(retriever, test, exclude, "test")
+    test_s = search_items(retriever, test, exclude, "test", split_merged)
     outs = _outcomes(test_s, gold_map, th)
     overall = summarize(outs)
     groups = summarize_groups(outs)
@@ -269,12 +281,13 @@ def cmd_eval(engine: Engine, model: str, threads: int) -> None:
         "peak_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
         "thresholds": th.to_dict(),
         "calibration": cal,
+        "split_merged": split_merged,
         "gates": gates,
         "test": {"overall": overall, **groups},
         "stage_latency_ms": stage,
     }
     REPORTS.mkdir(parents=True, exist_ok=True)
-    stem = now.strftime("%Y-%m-%d")
+    stem = now.strftime("%Y-%m-%d") + ("-split" if split_merged else "")
     (REPORTS / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (REPORTS / f"{stem}.md").write_text(render_markdown(report))
     print(json.dumps(gates, indent=2))
@@ -291,6 +304,9 @@ def render_markdown(r: dict) -> str:  # type: ignore[type-arg]
     stage = "\n".join(
         f"| {k} | {v['p50']:.0f} | {v['p95']:.0f} |" for k, v in r["stage_latency_ms"].items()
     )
+    seg_mode = "paragraphs, lists and quotes"
+    if r.get("split_merged"):
+        seg_mode += ", plus splitting of pasted hadiths (core/split.py)"
     return f"""# Evaluation report — {r["date"][:10]}
 
 Commit `{r["commit"]}` · model `{r["model"]}` · corpus {r["corpus"]["hadiths"]} hadiths,
@@ -304,6 +320,8 @@ Environment: {r["environment"]["cpus_visible"]} visible CPUs ({r["environment"][
 model inference limited to {r["environment"]["torch_threads"]} threads to approximate the
 2 vCPU latency gate; PostgreSQL ran on the same machine. Peak RSS of the evaluation
 process: {r["peak_rss_mb"]} MB.
+
+Segmentation: {seg_mode}.
 
 ## Release gates (v0.1)
 
@@ -371,7 +389,7 @@ def cmd_generate_ocr() -> None:
     print(f"wrote {n} items to ocr_test.jsonl")
 
 
-def cmd_eval_ocr(engine: Engine, model: str, threads: int) -> None:
+def cmd_eval_ocr(engine: Engine, model: str, threads: int, split_merged: bool = False) -> None:
     import torch
 
     from hadith_check.core.decision import decide
@@ -401,8 +419,7 @@ def cmd_eval_ocr(engine: Engine, model: str, threads: int) -> None:
         res = ocr.recognize(decode_image(data))
         ocr_ms = (time.perf_counter() - t0) * 1000
         segs = []
-        for seg in segment(res.text):
-            sr = retriever.search(seg, exclude_clusters=exclude)
+        for _, sr in search_segments(retriever, res.text, exclude, split_merged):
             d = decide(sr.candidates, th)
             segs.append(
                 SegmentOutcome(
@@ -543,6 +560,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="hadith-check-eval")
     p.add_argument("command", choices=["generate", "eval", "generate-ocr", "eval-ocr"])
     p.add_argument("--threads", type=int, default=EVAL_THREADS)
+    p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
+    p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
     args = p.parse_args(argv)
     settings = get_settings()
     engine = create_engine(settings.sqlalchemy_url())
@@ -553,9 +572,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "generate-ocr":
         cmd_generate_ocr()
     elif args.command == "eval-ocr":
-        cmd_eval_ocr(engine, MODEL_TAG, args.threads)
+        cmd_eval_ocr(engine, MODEL_TAG, args.threads, args.split)
     else:
-        cmd_eval(engine, MODEL_TAG, args.threads)
+        cmd_eval(engine, MODEL_TAG, args.threads, args.split, install=not args.no_install)
     return 0
 
 

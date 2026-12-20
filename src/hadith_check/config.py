@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # checks to the arq worker through Redis (production).
     backend: str = "local"
     redis_url: str = "redis://redis:6379/0"
+    # Separate several hadiths pasted into one paragraph (see core/split.py).
+    split_merged: bool = False
     heartbeat_url: str = ""  # optional uptime monitor ping (e.g. healthchecks.io)
     heartbeat_interval_seconds: int = 300
     model_threads: int | None = None

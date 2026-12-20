@@ -22,4 +22,11 @@ def build_service(settings: Settings) -> CheckService:
     encoder = BgeM3Encoder(threads=settings.model_threads)
     retriever = HybridRetriever(engine, encoder, MODEL_TAG)
     ocr = TesseractEngine(timeout=settings.image_timeout_seconds)
-    return CheckService(engine, retriever, default_thresholds(), MODEL_TAG, ocr=ocr)
+    return CheckService(
+        engine,
+        retriever,
+        default_thresholds(),
+        MODEL_TAG,
+        ocr=ocr,
+        split_merged=settings.split_merged,
+    )
