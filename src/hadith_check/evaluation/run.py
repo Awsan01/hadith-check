@@ -137,6 +137,23 @@ def _cached(path: Path) -> list[Searched] | None:
     return data
 
 
+def mark_all_variants(retriever: HybridRetriever, searched: list[Searched]) -> None:
+    """Flag variants of the top candidate on (possibly cached) search results."""
+    for s in searched:
+        for _, cands in s.segments:
+            for c in cands:
+                if not hasattr(c, "variant_of_top"):  # cached before the field existed
+                    c.variant_of_top = False
+            retriever.mark_variants(cands)
+
+
+def _clear_variants(searched: list[Searched]) -> None:
+    for s in searched:
+        for _, cands in s.segments:
+            for c in cands:
+                c.variant_of_top = False
+
+
 def _store(path: Path, data: list[Searched]) -> None:
     import pickle
 
@@ -263,6 +280,9 @@ def cmd_eval(
     install: bool = True,
     rerank: bool = False,
     rule: str = "model",
+    labels: str = "strict",
+    tag_suffix: str = "",
+    variants: bool = False,
 ) -> None:
     import torch
 
@@ -274,7 +294,9 @@ def cmd_eval(
         from hadith_check.embed.reranker import BgeReranker
 
         reranker = BgeReranker()
-    retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model, reranker=reranker)
+    retriever = HybridRetriever(
+        engine, BgeM3Encoder(threads=threads), model, reranker=reranker, variant_aware=variants
+    )
     heldout_keys = set(json.loads((DATASETS / "heldout_keys.json").read_text()))
     dev, test = _load_split("dev"), _load_split("test")
     all_gold = {k for it in dev + test for k in it.gold_hadith_ids}
@@ -287,15 +309,25 @@ def cmd_eval(
         retriever.search("warm up")  # load caches before timing
         dev_s = search_items(retriever, dev, exclude, "dev", split_merged)
         _store(CACHE / f"{tag}-dev.pkl", dev_s)
+    if variants:
+        mark_all_variants(retriever, dev_s)
+    else:
+        _clear_variants(dev_s)
     if rule == "model":
+        dev_eq = (
+            _equivalents(engine, {k for it in dev for k in it.gold_hadith_ids})
+            if labels == "lenient"
+            else {}
+        )
+
+        def accepted(item: EvalItem) -> set[int]:
+            acc = {gold_map[k] for k in item.gold_hadith_ids if k in gold_map}
+            return acc | {c for k in item.gold_hadith_ids for c in dev_eq.get(k, set())}
+
         labeled = [
             LabeledSegment(
                 x=decision_features(cands),
-                top_correct=bool(
-                    cands
-                    and cands[0].cluster_id
-                    in {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map}
-                ),
+                top_correct=bool(cands and cands[0].cluster_id in accepted(s.item)),
                 negative=s.item.is_negative,
             )
             for s in dev_s
@@ -324,6 +356,10 @@ def cmd_eval(
     if test_s is None:
         test_s = search_items(retriever, test, exclude, "test", split_merged)
         _store(CACHE / f"{tag}-test.pkl", test_s)
+    if variants:
+        mark_all_variants(retriever, test_s)
+    else:
+        _clear_variants(test_s)
     test_gold = {k for it in test for k in it.gold_hadith_ids}
     outs = _outcomes(test_s, gold_map, th, _equivalents(engine, test_gold))
     overall = summarize(outs)
@@ -380,6 +416,8 @@ def cmd_eval(
         "split_merged": split_merged,
         "reranker": rerank,
         "decision_rule": rule,
+        "calibration_labels": labels,
+        "variant_aware": variants,
         "gates": gates,
         "test": {"overall": overall, **groups},
         "stage_latency_ms": stage,
@@ -390,6 +428,7 @@ def cmd_eval(
         + ("-threshold-rule" if rule != "model" else "")
         + ("-split" if split_merged else "")
         + ("-rerank" if rerank else "")
+        + tag_suffix
     )
     (REPORTS / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (REPORTS / f"{stem}.md").write_text(render_markdown(report))
@@ -685,6 +724,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
     p.add_argument("--rerank", action="store_true", help="use the bge-reranker-v2-m3")
     p.add_argument("--rule", choices=["model", "threshold"], default="model")
+    p.add_argument(
+        "--labels",
+        choices=["strict", "lenient"],
+        default="strict",
+        help="calibrate with near-duplicates of the gold counted as correct (lenient)",
+    )
+    p.add_argument("--tag", default="", help="suffix for the report file name")
+    p.add_argument("--variants", action="store_true", help="variant-aware decision (experiment)")
     p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
     args = p.parse_args(argv)
     settings = get_settings()
@@ -706,6 +753,9 @@ def main(argv: list[str] | None = None) -> int:
             install=not args.no_install,
             rerank=args.rerank,
             rule=args.rule,
+            labels=args.labels,
+            tag_suffix=f"-{args.tag}" if args.tag else "",
+            variants=args.variants,
         )
     return 0
 

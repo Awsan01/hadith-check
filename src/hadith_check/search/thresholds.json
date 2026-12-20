@@ -16,6 +16,7 @@
     "agree": 2.387062,
     "lexical_ties": -1.428892,
     "rrf_margin": 0.587267,
+    "variants": 0.0,
     "bias": -6.351718
   },
   "found_prob": 0.7209,

@@ -115,6 +115,27 @@ _RERANK_TEXT_SQL = text(
     """
 )
 
+# One Arabic matn per candidate cluster, and its containment both ways with the top one.
+_VARIANT_SQL = text(
+    """
+    WITH m AS (
+        SELECT DISTINCT ON (h.cluster_id) h.cluster_id, t.matn_search
+        FROM hadiths h JOIN hadith_texts t ON t.hadith_id = h.id AND t.role = 'original'
+        WHERE h.cluster_id = ANY(:cids)
+        ORDER BY h.cluster_id, length(t.matn_search) DESC
+    )
+    SELECT b.cluster_id,
+           greatest(word_similarity(a.matn_search, b.matn_search),
+                    word_similarity(b.matn_search, a.matn_search)) AS sim,
+           least(length(a.matn_search), length(b.matn_search)) AS shorter
+    FROM m a JOIN m b ON b.cluster_id <> a.cluster_id
+    WHERE a.cluster_id = :top
+    """
+)
+VARIANT_SIM = 0.8
+VARIANT_MIN_CHARS = 40
+VARIANT_TOP = 10
+
 _VOCAB_SQL = text(
     """
     SELECT t.matn_search FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
@@ -137,6 +158,7 @@ class HybridRetriever:
         k: int = TOP_K,
         reranker: Reranker | None = None,
         rerank_top: int = RERANK_TOP,
+        variant_aware: bool = False,
     ) -> None:
         self.engine = engine
         self.encoder = encoder
@@ -144,6 +166,8 @@ class HybridRetriever:
         self.k = k
         self.reranker = reranker
         self.rerank_top = rerank_top
+        # Off by default: the installed decision model was fitted without variant flags.
+        self.variant_aware = variant_aware
 
     def _rerank(self, query: str, candidates: list[Candidate]) -> list[Candidate]:
         """Re-order the top candidates with the cross-encoder (texts in the query's
@@ -164,6 +188,25 @@ class HybridRetriever:
             c.rerank = float(sc)
         head.sort(key=lambda c: -(c.rerank or 0.0))
         return head + tail
+
+    def mark_variants(self, candidates: list[Candidate]) -> None:
+        """Flag candidates (among the first ``VARIANT_TOP``) that are the same hadith as
+        the top one in other words or another collection."""
+        head = candidates[:VARIANT_TOP]
+        if len(head) < 2:
+            return
+        with self.engine.connect() as conn:
+            rows = conn.execute(
+                _VARIANT_SQL,
+                {"cids": [c.cluster_id for c in head], "top": head[0].cluster_id},
+            ).all()
+        close = {
+            int(cid)
+            for cid, sim, shorter in rows
+            if float(sim) >= VARIANT_SIM and int(shorter) >= VARIANT_MIN_CHARS
+        }
+        for c in head[1:]:
+            c.variant_of_top = c.cluster_id in close
 
     def vocabulary(self, cluster_id: int) -> set[str]:
         """Normalized words of every indexed text of a cluster (all languages)."""
@@ -267,5 +310,9 @@ class HybridRetriever:
             t = time.perf_counter()
             candidates = self._rerank(query, candidates)
             timings["rerank"] = (time.perf_counter() - t) * 1000
+        if self.variant_aware:
+            t = time.perf_counter()
+            self.mark_variants(candidates)
+            timings["variants"] = (time.perf_counter() - t) * 1000
         timings["total"] = (time.perf_counter() - t0) * 1000
         return SearchResult(candidates, timings)

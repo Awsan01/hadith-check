@@ -25,7 +25,9 @@ def build_service(settings: Settings) -> CheckService:
         from hadith_check.embed.reranker import BgeReranker
 
         reranker = BgeReranker()
-    retriever = HybridRetriever(engine, encoder, MODEL_TAG, reranker=reranker)
+    retriever = HybridRetriever(
+        engine, encoder, MODEL_TAG, reranker=reranker, variant_aware=settings.variant_aware
+    )
     ocr = TesseractEngine(timeout=settings.image_timeout_seconds)
     return CheckService(
         engine,

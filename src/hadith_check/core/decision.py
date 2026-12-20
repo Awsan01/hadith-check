@@ -42,6 +42,7 @@ FEATURES = (
     "agree",
     "lexical_ties",
     "rrf_margin",
+    "variants",
 )
 
 
@@ -61,6 +62,9 @@ class Candidate:
     lexical: float = 0.0  # best trigram word similarity on the normalized matn
     ranks: dict[str, int] = field(default_factory=dict)  # per-signal rank (1-based)
     rerank: float | None = None  # cross-encoder relevance 0..1, when the reranker is on
+    # The same hadith as the top candidate in other words or another collection (its
+    # Arabic matn contains, or is contained in, the top one's almost word for word).
+    variant_of_top: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,8 +113,10 @@ def margin(candidates: list[Candidate]) -> float:
 
 
 def _gap(candidates: list[Candidate], attr: str) -> float:
+    """Top score minus the best score of a *different* hadith (variants of the top one
+    are the same hadith, so they do not count as competition)."""
     top = float(getattr(candidates[0], attr))
-    rest = [float(getattr(c, attr)) for c in candidates[1:]]
+    rest = [float(getattr(c, attr)) for c in candidates[1:] if not c.variant_of_top]
     return top - max(rest) if rest else top
 
 
@@ -120,7 +126,9 @@ def features(candidates: list[Candidate]) -> dict[str, float]:
         return dict.fromkeys(FEATURES, 0.0)
     top = candidates[0]
     agree = sum(1 for name in ("dense", "sparse", "lexical") if top.ranks.get(name) == 1)
-    ties = sum(1 for c in candidates[1:] if c.lexical >= top.lexical - 0.02)
+    others = [c for c in candidates[1:] if not c.variant_of_top]
+    ties = sum(1 for c in others if c.lexical >= top.lexical - 0.02)
+    variants = sum(1 for c in candidates[1:] if c.variant_of_top)
     return {
         "dense": top.dense,
         "sparse": top.sparse,
@@ -131,6 +139,7 @@ def features(candidates: list[Candidate]) -> dict[str, float]:
         "agree": agree / 3.0,
         "lexical_ties": math.log1p(ties),
         "rrf_margin": 100.0 * _gap(candidates, "rrf"),
+        "variants": math.log1p(variants),
     }
 
 

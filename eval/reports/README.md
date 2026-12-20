@@ -45,3 +45,17 @@ hadiths as not-in-corpus negatives.
    for Turkish and English, and median 0.14 for Arabic; classical Arabic fonts with full
    diacritics (Amiri, KacstOne) are the weak spot (CER about 0.45). A stronger Arabic OCR
    engine behind the existing interface is the next OCR improvement.
+6. **Variant-aware decision** (experiment, not adopted), `2026-12-20-variants-strict.md`
+   and `2026-12-20-variants-lenient.md`. Many hadiths are in several collections with
+   slightly different wording; these form separate clusters, so the decision sees them
+   as competing answers and famous hadiths such as Bukhari 1 come out CLOSEST rather
+   than FOUND. The experiment flags such variants among the top candidates (Arabic matn
+   contained in the other almost word for word, either way) and ignores them when
+   computing margins and ties. With strict calibration labels: FOUND precision 0.954
+   (lenient 0.969), coverage 0.78. With lenient labels (variants count as correct):
+   strict 0.941, which fails the gate as currently defined. Famous hadiths still came
+   out CLOSEST, because the strict labels treat another collection's copy as a wrong
+   answer. Whether the FOUND gate should count the same hadith in another collection as
+   correct is a policy question for the owner (`docs/RELIGIOUS_REVIEW.md`, Q9). Until
+   then the decision of row 3 stays installed and variant detection is off
+   (`VARIANT_AWARE=false`).

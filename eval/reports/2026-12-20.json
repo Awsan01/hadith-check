@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-20T01:45:24+00:00",
-  "commit": "c20154b",
+  "date": "2026-12-20T02:26:26+00:00",
+  "commit": "5fc9121",
   "model": "BAAI/bge-m3@5617a9f6",
   "corpus": {
     "hadiths": 40094,
@@ -18,7 +18,7 @@
     "torch_threads": 2,
     "python": "3.12.3"
   },
-  "peak_rss_mb": 924,
+  "peak_rss_mb": 923,
   "thresholds": {
     "found_lexical": 0.8,
     "found_dense": 0.85,
@@ -36,6 +36,7 @@
       "agree": 2.387062,
       "lexical_ties": -1.428892,
       "rrf_margin": 0.587267,
+      "variants": 0.0,
       "bias": -6.351718
     },
     "found_prob": 0.7209,
@@ -52,6 +53,8 @@
   "split_merged": false,
   "reranker": false,
   "decision_rule": "model",
+  "calibration_labels": "strict",
+  "variant_aware": false,
   "gates": {
     "recall@5_ar_exact_partial": {
       "value": 0.955,
