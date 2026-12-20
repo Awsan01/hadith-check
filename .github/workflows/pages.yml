@@ -19,6 +19,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Pages on a free plan needs a public repository (and Settings, Pages, Source:
+    # GitHub Actions). Until then the job is skipped instead of failing.
+    if: ${{ !github.event.repository.private }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
