@@ -59,3 +59,15 @@ hadiths as not-in-corpus negatives.
    correct is a policy question for the owner (`docs/RELIGIOUS_REVIEW.md`, Q9). Until
    then the decision of row 3 stays installed and variant detection is off
    (`VARIANT_AWARE=false`).
+7. **OCR script choice fix**, `2026-12-20-ocr.md` (re-run). The full-stack smoke test
+   showed that a short English line was read with the Arabic model: Tesseract's script
+   detection gives up on short texts, and the Arabic model turns Latin text into
+   Arabic-looking letters. Such images are now read with both model sets, and the Latin
+   reading wins only when its confidence is at least 20 points higher. The margin was
+   chosen on the 52 images of this OCR set whose script detection was inconclusive
+   (0 wrong choices at 20, 4 at 0); it is therefore not an unbiased estimate, and a
+   separate OCR dev set is future work. Result: same quality as row 5 (Recall@5 0.92,
+   FOUND precision 0.953), image p95 2.8 s.
+8. **Load test**, `2026-12-20-load.md`: full compose stack, 4 concurrent clients for
+   2 minutes. Text only: about 2.1 checks per second, no errors, p95 2.8 s including
+   queueing. With 20% screenshots: no errors, text p95 3.2 s, image p95 3.6 s.

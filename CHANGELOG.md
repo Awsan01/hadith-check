@@ -34,7 +34,9 @@ of an answer.
 - OCR for screenshots: OpenCV preprocessing and Tesseract (ara, tur, eng). No language
   or vision-language model is used for OCR.
 - OCR evaluation (240 rendered images, `eval/reports/2026-12-20-ocr.md`): p95 latency
-  2.1 s; Recall@5 0.92, FOUND precision 0.953.
+  2.8 s; Recall@5 0.92, FOUND precision 0.953.
+- Load test of the full stack (`eval/reports/2026-12-20-load.md`): about 2 checks per
+  second on 4 CPUs with no errors.
 
 ### Bot and service
 - Telegram bot (aiogram 3): text, forwards, captions, screenshots, group `/check`,

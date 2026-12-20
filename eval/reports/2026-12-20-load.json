@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-20",
+  "stack": "deploy/compose.yaml (postgres, redis, worker, api) with image built from main",
+  "machine": {
+    "cpus": 4,
+    "ram_gb": 15.7
+  },
+  "settings": {
+    "API_CONCURRENCY": 2,
+    "MODEL_THREADS": 2,
+    "BACKEND": "queue"
+  },
+  "runs": {
+    "text": {
+      "url": "http://127.0.0.1:18000",
+      "concurrency": 4,
+      "duration_s": 120.0,
+      "image_share": 0.0,
+      "results": {
+        "text": {
+          "requests": 250,
+          "rps": 2.08,
+          "ok": 250,
+          "error_rate": 0.0,
+          "status_codes": {
+            "200": 250
+          },
+          "p50_ms": 1881.6,
+          "p95_ms": 2820.8,
+          "p99_ms": 3252.3
+        }
+      }
+    },
+    "mixed_20pct_images": {
+      "url": "http://127.0.0.1:18000",
+      "concurrency": 4,
+      "duration_s": 120.0,
+      "image_share": 0.2,
+      "results": {
+        "text": {
+          "requests": 178,
+          "rps": 1.48,
+          "ok": 178,
+          "error_rate": 0.0,
+          "status_codes": {
+            "200": 178
+          },
+          "p50_ms": 1880.8,
+          "p95_ms": 3153.9,
+          "p99_ms": 3669.0
+        },
+        "image": {
+          "requests": 53,
+          "rps": 0.44,
+          "ok": 53,
+          "error_rate": 0.0,
+          "status_codes": {
+            "200": 53
+          },
+          "p50_ms": 2488.1,
+          "p95_ms": 3601.8,
+          "p99_ms": 4125.2
+        }
+      }
+    }
+  },
+  "memory_mib": {
+    "worker": 787,
+    "api": 79,
+    "postgres": 2119,
+    "redis": 9
+  }
+}

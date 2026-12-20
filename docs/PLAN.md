@@ -57,7 +57,7 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [x] Least-privilege DB roles (owner vs read-only runtime), read-only containers
 - [x] CI Docker build + smoke test; release workflow (GHCR, multi-arch); CodeQL;
       Dependabot (uv, docker, compose, actions)
-- [ ] Load test against the full stack (needs the built index)
+- [x] Load test against the full stack (`eval/reports/2026-12-20-load.md`)
 
 ## M6 — Live
 - [x] `deploy/bootstrap.sh` (Docker, firewall, unattended upgrades, swap, deploy user,
