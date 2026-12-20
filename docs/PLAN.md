@@ -67,13 +67,18 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - [x] Bot profile command (commands and descriptions in AR/TR/EN)
 - [x] Landing page (GitHub Pages, AR RTL/TR/EN)
 - [x] CITATION.cff, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG
-- [ ] Release `v0.1.0` (release candidate first; final once the bot is live)
+- [x] Build-index workflow (8 parallel CPU jobs; tarball + SHA256SUMS on the release)
+- [x] Full stack tested locally with compose: ingest, index import, smoke test OK, load test
+- [ ] Owner: push tag `v0.1.0-rc.1` (this environment cannot push tags), run *Build index*
 - [ ] Owner: server, bot token, secrets, repo public + Pages + secret scanning, first deploy
+- [ ] Release `v0.1.0` once the bot is live
 
 ## M7 — Next steps
 - [x] Separate several hadiths pasted into one paragraph (`core/split.py`, behind
-      `SPLIT_MERGED`; default decided by the evaluation)
-- [x] Optional reranker (bge-reranker-v2-m3, behind `RERANKER_ENABLED`, off)
+      `SPLIT_MERGED`, off: better on merged messages, worse on not-in-corpus negatives)
+- [x] Optional reranker (bge-reranker-v2-m3, behind `RERANKER_ENABLED`, off: several
+      seconds per query on CPU; for bigger hardware)
+- [x] Variant-aware decision experiment (behind `VARIANT_AWARE`, off; policy question Q9)
 - [ ] Needs the owner's approval first (rules): scholar-reviewed list of fabricated
       hadiths, `/donate` + `/forget`, Dorar adapter, WhatsApp Cloud API
 - [ ] Hand-labelled set of real forwards; comparison with general AI assistants;

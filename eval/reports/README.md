@@ -71,3 +71,9 @@ hadiths as not-in-corpus negatives.
 8. **Load test**, `2026-12-20-load.md`: full compose stack, 4 concurrent clients for
    2 minutes. Text only: about 2.1 checks per second, no errors, p95 2.8 s including
    queueing. With 20% screenshots: no errors, text p95 3.2 s, image p95 3.6 s.
+9. **Reranker** (bge-reranker-v2-m3, optional, M7). The full run was stopped after the
+   reranker proved to take several seconds per query on CPU; it was measured instead
+   on a random sample of 60 dev items (single-hadith types, 2 threads): Recall@1
+   0.933 to 0.767, Recall@5 0.983 to 0.950, p50 latency 0.6 s to 13.8 s, p95 1.0 s to
+   15.7 s. It hurts both quality and latency here, so `RERANKER_ENABLED` stays off; any
+   future use needs a GPU and a passage choice better suited to the cross-encoder.
