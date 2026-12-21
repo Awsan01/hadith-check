@@ -23,7 +23,14 @@ import numpy as np
 from sqlalchemy import Engine, create_engine, text
 
 from hadith_check.config import get_settings
-from hadith_check.core.decision import Candidate, Thresholds, decide, margin
+from hadith_check.core.decision import (
+    Candidate,
+    Thresholds,
+    best_wording,
+    decide,
+    grouped,
+    margin,
+)
 from hadith_check.core.decision import features as decision_features
 from hadith_check.evaluation.calibrate import (
     LabeledSegment,
@@ -31,7 +38,7 @@ from hadith_check.evaluation.calibrate import (
     calibrate,
     calibrate_model,
 )
-from hadith_check.evaluation.datasets import EvalItem, read_jsonl, write_jsonl
+from hadith_check.evaluation.datasets import EvalItem, MatchType, read_jsonl, write_jsonl
 from hadith_check.evaluation.generate import GenConfig, generate, load_corpus
 from hadith_check.evaluation.metrics import (
     ItemOutcome,
@@ -49,11 +56,27 @@ REPORTS = ROOT / "eval" / "reports"
 THRESHOLDS = ROOT / "src" / "hadith_check" / "search" / "thresholds.json"
 EVAL_THREADS = 2  # the latency gate is defined on 2 vCPU
 
-GATES = {
-    "recall@5_ar_exact_partial": 0.90,
-    "found_precision": 0.95,
-    "latency_p95_text_ms": 3000.0,
+# Release gates (v0.1): (threshold, direction). "found_precision" counts a FOUND answer
+# as right when the source hadith is the best-matching wording shown or one of the
+# near-identical wordings listed with it (policy Q9); the strict value is reported too.
+GATES: dict[str, tuple[float, str]] = {
+    "recall@5_ar_exact_partial": (0.90, ">="),
+    "found_precision": (0.95, ">="),
+    "latency_p95_text_ms": (3000.0, "<="),
+    "not_in_corpus_found_rate": (0.01, "<="),
 }
+CACHE_VERSION = "v2"  # bump when the cached search results change shape
+
+# Calibration on dev (never on test):
+TARGET_PRECISION = 0.97  # FOUND precision, above the 0.95 gate
+NEG_FOUND_MAX = 0.005  # FOUND share of not-in-corpus dev texts, half the 0.01 gate
+STRICT_PRECISION_MIN = 0.96  # the best-matching wording shown is itself the source
+# Near-identical wording cut-offs tried (core.wording), strictest first. The strictest
+# one whose correct FOUND count is within COVERAGE_SLACK (share of dev positive
+# segments) of the best feasible one is installed.
+SIMILAR_GRID = (0.98, 0.96, 0.94, 0.92, 0.90, 0.88, 0.86, 0.84, 0.82, 0.80)
+COVERAGE_SLACK = 0.01
+ISOLATION_MAX_SIM = 0.5  # same rule as the held-out hadiths (evaluation.generate)
 
 
 @dataclass(slots=True)
@@ -107,14 +130,22 @@ def search_items(
     exclude: set[int],
     label: str,
     split_merged: bool = False,
+    extra_exclude: dict[str, int] | None = None,
 ) -> list[Searched]:
+    """Search every item; ``extra_exclude`` removes one more cluster per item id (the
+    source of a leave-gold-out negative)."""
     out: list[Searched] = []
     t_start = time.time()
     for i, it in enumerate(items, start=1):
         t0 = time.perf_counter()
         segs = []
         timings = []
-        for seg, res in search_segments(retriever, it.input_text or "", exclude, split_merged):
+        excl = (
+            exclude | {extra_exclude[it.id]}
+            if extra_exclude and it.id in extra_exclude
+            else exclude
+        )
+        for seg, res in search_segments(retriever, it.input_text or "", excl, split_merged):
             segs.append((seg, res.candidates))
             timings.append(res.timings_ms)
         out.append(Searched(it, segs, (time.perf_counter() - t0) * 1000, timings))
@@ -137,21 +168,86 @@ def _cached(path: Path) -> list[Searched] | None:
     return data
 
 
-def mark_all_variants(retriever: HybridRetriever, searched: list[Searched]) -> None:
-    """Flag variants of the top candidate on (possibly cached) search results."""
-    for s in searched:
-        for _, cands in s.segments:
-            for c in cands:
-                if not hasattr(c, "variant_of_top"):  # cached before the field existed
-                    c.variant_of_top = False
-            retriever.mark_variants(cands)
+def _isolated(engine: Engine, keys: set[str]) -> set[str]:
+    """Hadith keys with no near-duplicate in another cluster (trigram word similarity
+    of their Arabic matn below ``ISOLATION_MAX_SIM``, as for the held-out hadiths).
+    Cached, because the check scans the trigram index once per key."""
+    path = CACHE / f"isolated-{CACHE_VERSION}.json"
+    known: dict[str, bool] = json.loads(path.read_text()) if path.exists() else {}
+    todo = sorted(k for k in keys if k not in known)
+    if todo:
+        matn_sql = text(
+            """
+            SELECT h.cluster_id, t.matn_search FROM hadiths h
+            JOIN hadith_texts t ON t.hadith_id = h.id AND t.role = 'original'
+            WHERE h.key = :k LIMIT 1
+            """
+        )
+        sim_sql = text(
+            """
+            SELECT coalesce(max(word_similarity(:q, t.matn_search)), 0)
+            FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
+            WHERE t.role = 'original' AND h.cluster_id <> :cid AND :q <% t.matn_search
+            """
+        )
+        with engine.connect() as conn:
+            conn.execute(text(f"SET pg_trgm.word_similarity_threshold = {ISOLATION_MAX_SIM}"))
+            for n, k in enumerate(todo, start=1):
+                row = conn.execute(matn_sql, {"k": k}).first()
+                if row is None:
+                    known[k] = False
+                    continue
+                sim = conn.execute(sim_sql, {"q": row[1], "cid": int(row[0])}).scalar_one()
+                known[k] = float(sim) < ISOLATION_MAX_SIM
+                if n % 200 == 0:
+                    print(f"[isolation] {n}/{len(todo)}", flush=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(known, sort_keys=True))
+    return {k for k in keys if known.get(k)}
 
 
-def _clear_variants(searched: list[Searched]) -> None:
-    for s in searched:
-        for _, cands in s.segments:
-            for c in cands:
-                c.variant_of_top = False
+def leave_out_items(
+    items: list[EvalItem], isolated: set[str], gold_map: dict[str, int]
+) -> tuple[list[EvalItem], dict[str, int]]:
+    """Leave-gold-out negatives: single-hadith positive queries whose source has no
+    near-duplicate in the corpus, searched again with that source removed. Returns the
+    items and, per item id, the cluster to exclude."""
+    out: list[EvalItem] = []
+    extra: dict[str, int] = {}
+    for it in items:
+        if it.is_negative or len(it.gold_hadith_ids) != 1:
+            continue
+        key = it.gold_hadith_ids[0]
+        if key not in isolated or key not in gold_map:
+            continue
+        lo = EvalItem(
+            id=f"{it.id}-lo",
+            lang=it.lang,
+            match_type=MatchType.LEAVE_OUT,
+            input_text=it.input_text,
+            notes=f"{it.id} ({it.match_type.value}) searched without its source {key}",
+        )
+        out.append(lo)
+        extra[lo.id] = gold_map[key]
+    return out, extra
+
+
+def _search_cached(
+    retriever: HybridRetriever,
+    name: str,
+    items: list[EvalItem],
+    exclude: set[int],
+    split_merged: bool,
+    extra_exclude: dict[str, int] | None = None,
+) -> list[Searched]:
+    path = CACHE / f"{name}.pkl"
+    found = _cached(path)
+    if found is not None:
+        return found
+    retriever.search("warm up")  # load caches before timing
+    out = search_items(retriever, items, exclude, name, split_merged, extra_exclude)
+    _store(path, out)
+    return out
 
 
 def _store(path: Path, data: list[Searched]) -> None:
@@ -210,10 +306,83 @@ def _outcomes(
                     status=d.status.value,
                     ranked_clusters=[c.cluster_id for c in cands[:10]],
                     decided_clusters=[c.cluster_id for c in d.candidates],
+                    similar_clusters=[c.cluster_id for c in d.similar],
                 )
             )
         outs.append(o)
     return outs
+
+
+def _labeled(
+    searched: list[Searched], gold_map: dict[str, int], similar_min: float | None
+) -> list[LabeledSegment]:
+    """Dev segments with the decision features and labels for one grouping cut-off."""
+    out: list[LabeledSegment] = []
+    for s in searched:
+        gold = {gold_map[k] for k in s.item.gold_hadith_ids if k in gold_map}
+        group = s.item.id.removesuffix("-lo")
+        for _, cands in s.segments:
+            right = strict = False
+            if cands:
+                best, similar = best_wording(cands, grouped(cands, similar_min))
+                right = any(c.cluster_id in gold for c in (best, *similar))
+                strict = best.cluster_id in gold
+            out.append(
+                LabeledSegment(
+                    x=decision_features(cands, similar_min),
+                    top_correct=right,
+                    negative=s.item.is_negative,
+                    group=group,
+                    strict_correct=strict,
+                    # The CLOSEST cut-off keeps its earlier definition (original negatives).
+                    closest_negative=s.item.is_negative
+                    and s.item.match_type is not MatchType.LEAVE_OUT,
+                )
+            )
+    return out
+
+
+def calibrate_q9(
+    dev: list[Searched], gold_map: dict[str, int]
+) -> tuple[Thresholds, dict[str, float], list[dict[str, object]]]:
+    """Fit the decision for each near-identical wording cut-off and install the strictest
+    one that keeps (almost) all of the best feasible coverage. Dev only."""
+    n_pos = sum(len(s.segments) for s in dev if not s.item.is_negative)
+    rows: list[dict[str, object]] = []
+    fits: dict[float | None, tuple[Thresholds, dict[str, float]]] = {}
+    for tau in (None, *SIMILAR_GRID):
+        th, cal = calibrate_model(
+            _labeled(dev, gold_map, tau),
+            target=TARGET_PRECISION,
+            neg_found_max=NEG_FOUND_MAX,
+            similar_min=tau,
+        )
+        feasible = (
+            cal["dev_found_correct"] > 0
+            and cal["dev_found_precision_strict"] >= STRICT_PRECISION_MIN
+            and cal["dev_negative_found_rate"] <= NEG_FOUND_MAX
+        )
+        fits[tau] = (th, cal)
+        rows.append({"similar_min": tau, "feasible": feasible, **cal})
+        print(
+            f"[calibrate] similar_min={tau}: correct FOUND {cal['dev_found_correct']:.0f}, "
+            f"precision {cal['dev_found_precision']:.3f} "
+            f"(strict {cal['dev_found_precision_strict']:.3f}), "
+            f"not-in-corpus FOUND {cal['dev_negative_found_rate']:.3f}, feasible={feasible}",
+            flush=True,
+        )
+    ok = [r for r in rows if r["feasible"] and r["similar_min"] is not None]
+    if not ok:
+        th, cal = fits[None]
+        return th, {**cal, "similar_adopted": 0.0}, rows
+    best_n = max(float(r["dev_found_correct"]) for r in ok)  # type: ignore[arg-type]
+    chosen = next(
+        r
+        for r in ok  # strictest first
+        if float(r["dev_found_correct"]) >= best_n - COVERAGE_SLACK * n_pos  # type: ignore[arg-type]
+    )
+    th, cal = fits[chosen["similar_min"]]  # type: ignore[index]
+    return th, {**cal, "similar_adopted": 1.0, "dev_positive_segments": float(n_pos)}, rows
 
 
 def _git_commit() -> str:
@@ -245,6 +414,7 @@ _COLS = [
     "recall@10",
     "mrr",
     "found_precision",
+    "found_precision_strict",
     "found_precision_lenient",
     "coverage",
     "closest_rate",
@@ -280,9 +450,7 @@ def cmd_eval(
     install: bool = True,
     rerank: bool = False,
     rule: str = "model",
-    labels: str = "strict",
     tag_suffix: str = "",
-    variants: bool = False,
 ) -> None:
     import torch
 
@@ -294,46 +462,31 @@ def cmd_eval(
         from hadith_check.embed.reranker import BgeReranker
 
         reranker = BgeReranker()
-    retriever = HybridRetriever(
-        engine, BgeM3Encoder(threads=threads), model, reranker=reranker, variant_aware=variants
-    )
+    retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model, reranker=reranker)
     heldout_keys = set(json.loads((DATASETS / "heldout_keys.json").read_text()))
     dev, test = _load_split("dev"), _load_split("test")
     all_gold = {k for it in dev + test for k in it.gold_hadith_ids}
     gold_map = _clusters_of(engine, all_gold)
     exclude = set(_clusters_of(engine, heldout_keys).values())
+    single = {
+        it.gold_hadith_ids[0]
+        for it in dev + test
+        if not it.is_negative and len(it.gold_hadith_ids) == 1
+    }
+    isolated = _isolated(engine, single)
+    dev_lo, dev_lo_x = leave_out_items(dev, isolated, gold_map)
+    test_lo, test_lo_x = leave_out_items(test, isolated, gold_map)
 
-    tag = ("split" if split_merged else "base") + ("-rerank" if rerank else "")
-    dev_s = _cached(CACHE / f"{tag}-dev.pkl")
-    if dev_s is None:
-        retriever.search("warm up")  # load caches before timing
-        dev_s = search_items(retriever, dev, exclude, "dev", split_merged)
-        _store(CACHE / f"{tag}-dev.pkl", dev_s)
-    if variants:
-        mark_all_variants(retriever, dev_s)
-    else:
-        _clear_variants(dev_s)
+    tag = (
+        ("split" if split_merged else "base") + ("-rerank" if rerank else "") + "-" + CACHE_VERSION
+    )
+    dev_s = _search_cached(retriever, f"{tag}-dev", dev, exclude, split_merged)
+    dev_lo_s = _search_cached(
+        retriever, f"{tag}-dev-leaveout", dev_lo, exclude, split_merged, dev_lo_x
+    )
+    grid: list[dict[str, object]] = []
     if rule == "model":
-        dev_eq = (
-            _equivalents(engine, {k for it in dev for k in it.gold_hadith_ids})
-            if labels == "lenient"
-            else {}
-        )
-
-        def accepted(item: EvalItem) -> set[int]:
-            acc = {gold_map[k] for k in item.gold_hadith_ids if k in gold_map}
-            return acc | {c for k in item.gold_hadith_ids for c in dev_eq.get(k, set())}
-
-        labeled = [
-            LabeledSegment(
-                x=decision_features(cands),
-                top_correct=bool(cands and cands[0].cluster_id in accepted(s.item)),
-                negative=s.item.is_negative,
-            )
-            for s in dev_s
-            for _, cands in s.segments
-        ]
-        th, cal = calibrate_model(labeled)
+        th, cal, grid = calibrate_q9(dev_s + dev_lo_s, gold_map)
     else:
         feats = [
             f
@@ -352,38 +505,55 @@ def cmd_eval(
     if install:
         THRESHOLDS.write_text(json.dumps(payload, indent=2) + "\n")
 
-    test_s = _cached(CACHE / f"{tag}-test.pkl")
-    if test_s is None:
-        test_s = search_items(retriever, test, exclude, "test", split_merged)
-        _store(CACHE / f"{tag}-test.pkl", test_s)
-    if variants:
-        mark_all_variants(retriever, test_s)
-    else:
-        _clear_variants(test_s)
+    test_s = _search_cached(retriever, f"{tag}-test", test, exclude, split_merged)
+    test_lo_s = _search_cached(
+        retriever, f"{tag}-test-leaveout", test_lo, exclude, split_merged, test_lo_x
+    )
     test_gold = {k for it in test for k in it.gold_hadith_ids}
     outs = _outcomes(test_s, gold_map, th, _equivalents(engine, test_gold))
+    lo_outs = _outcomes(test_lo_s, gold_map, th)
     overall = summarize(outs)
     groups = summarize_groups(outs)
     ar_ep = [o for o in outs if o.lang == "ar" and o.match_type in ("exact", "partial")]
+    nic = [o for o in outs if o.match_type == MatchType.NOT_IN_CORPUS.value]
+    nic_sum = summarize(nic)
     gate_vals = {
         "recall@5_ar_exact_partial": summarize(ar_ep)["recall@5"],
         "found_precision": overall["found_precision"],
         "latency_p95_text_ms": overall["latency_p95_ms"],
+        "not_in_corpus_found_rate": nic_sum["false_found_on_negatives"],
     }
     gates = {
         k: {
             "value": v,
-            "threshold": GATES[k],
-            "pass": v is not None and (v <= GATES[k] if k.startswith("latency") else v >= GATES[k]),
+            "threshold": GATES[k][0],
+            "direction": GATES[k][1],
+            "pass": v is not None
+            and (float(v) <= GATES[k][0] if GATES[k][1] == "<=" else float(v) >= GATES[k][0]),
         }
         for k, v in gate_vals.items()
     }
+    lo_sum = summarize(lo_outs)
+    safety = {
+        name: {
+            "items": int(sm["negatives"] or 0),
+            "found": int(sm["negatives_found"] or 0),
+            "closest_only": int(sm["negatives_closest"] or 0),
+            "not_found": int(sm["negatives"] or 0)
+            - int(sm["negatives_found"] or 0)
+            - int(sm["negatives_closest"] or 0),
+            "found_rate": sm["false_found_on_negatives"],
+            "found_rate_upper95": sm["false_found_upper95"],
+        }
+        for name, sm in (("not_in_corpus", nic_sum), ("leave_out", lo_sum))
+    }
+    stage_names = ("encode", "dense", "sparse", "lexical", "similar", "total")
     stage = {
         name: {
-            "p50": float(np.percentile([t[name] for s in test_s for t in s.timings], 50)),
-            "p95": float(np.percentile([t[name] for s in test_s for t in s.timings], 95)),
+            "p50": float(np.percentile([t.get(name, 0.0) for s in test_s for t in s.timings], 50)),
+            "p95": float(np.percentile([t.get(name, 0.0) for s in test_s for t in s.timings], 95)),
         }
-        for name in ("encode", "dense", "sparse", "lexical", "total")
+        for name in stage_names
     }
     with engine.connect() as conn:
         corpus = {
@@ -403,7 +573,13 @@ def cmd_eval(
         "commit": _git_commit(),
         "model": model,
         "corpus": {k: int(v) for k, v in corpus.items()},
-        "datasets": {"dev": len(dev), "test": len(test), "heldout_hadiths": len(heldout_keys)},
+        "datasets": {
+            "dev": len(dev),
+            "test": len(test),
+            "heldout_hadiths": len(heldout_keys),
+            "dev_leave_out": len(dev_lo),
+            "test_leave_out": len(test_lo),
+        },
         "environment": {
             "cpu": platform.processor() or platform.machine(),
             "cpus_visible": os.cpu_count(),
@@ -416,9 +592,9 @@ def cmd_eval(
         "split_merged": split_merged,
         "reranker": rerank,
         "decision_rule": rule,
-        "calibration_labels": labels,
-        "variant_aware": variants,
+        "similar_grid": grid,
         "gates": gates,
+        "not_in_corpus_safety": safety,
         "test": {"overall": overall, **groups},
         "stage_latency_ms": stage,
     }
@@ -437,8 +613,13 @@ def cmd_eval(
 
 def render_markdown(r: dict) -> str:  # type: ignore[type-arg]
     g = r["gates"]
+
+    def direction(k: str, v: dict) -> str:  # type: ignore[type-arg]
+        d = v.get("direction") or ("<=" if k.startswith("latency") else ">=")
+        return "≤" if d == "<=" else "≥"
+
     gate_rows = "\n".join(
-        f"| {k} | {_fmt(v['value'])} | {'≤' if k.startswith('latency') else '≥'} "
+        f"| {k} | {_fmt(v['value'])} | {direction(k, v)} "
         f"{_fmt(v['threshold'])} | {'PASS' if v['pass'] else 'FAIL'} |"
         for k, v in g.items()
     )
@@ -449,13 +630,23 @@ def render_markdown(r: dict) -> str:  # type: ignore[type-arg]
     cal = r["calibration"]
     if th.get("model"):
         weights = "\n".join(f"| {k} | {v:+.3f} |" for k, v in th["model"].items())
+        neg_rule = ""
+        if "negative_found_max" in cal:
+            neg_rule = (
+                f" and at most {cal['negative_found_max']:.1%} of dev not-in-corpus texts"
+                f" with a FOUND answer (reached {cal['dev_negative_found_rate']:.2%} of"
+                f" {int(cal['dev_negative_items'])})"
+            )
+        strict_note = ""
+        if "dev_found_precision_strict" in cal:
+            strict_note = f"; strict {cal['dev_found_precision_strict']:.3f}"
         decision_md = f"""A logistic model estimates the probability that the top candidate is the
 right hadith from retrieval features (`core/decision.py`); it is a linear formula, not a
 language model. FOUND when p >= {th["found_prob"]}, CLOSEST when p >= {th["closest_prob"]}.
 Cut-offs were chosen on {int(cal["folds"])}-fold out-of-fold probabilities on dev for
 FOUND precision >= {cal["target_precision"]} (reached {cal["dev_found_precision"]:.3f}
-with {int(cal["dev_found_correct"])} correct FOUND segments); the CLOSEST cut-off keeps
-{cal["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
+with {int(cal["dev_found_correct"])} correct FOUND segments{strict_note}){neg_rule}; the
+CLOSEST cut-off keeps {cal["negative_keep"]:.0%} of dev negatives at NOT_FOUND.
 
 | feature | weight |
 |---|---|
@@ -466,6 +657,8 @@ with {int(cal["dev_found_correct"])} correct FOUND segments); the CLOSEST cut-of
 {th["closest_dense"]} or lexical >= {th["closest_lexical"]}. Calibrated on dev for FOUND
 precision >= {cal["target_precision"]} (reached {cal["dev_found_precision"]:.3f} with
 {int(cal["dev_found_correct"])} correct FOUND segments)."""
+    q9_md = _render_q9(r)
+    safety_md = _render_safety(r)
     seg_mode = "paragraphs, lists and quotes"
     if r.get("split_merged"):
         seg_mode += ", plus splitting of pasted hadiths (core/split.py)"
@@ -493,6 +686,7 @@ Segmentation: {seg_mode}.
 |---|---|---|---|
 {gate_rows}
 
+{safety_md}
 ## Test set — overall
 
 {_table({"all": r["test"]["overall"]}, "set")}
@@ -513,6 +707,7 @@ precision over every FOUND segment.
 
 {decision_md}
 
+{q9_md}
 ## Latency by stage (ms, per segment)
 
 | stage | p50 | p95 |
@@ -528,18 +723,95 @@ precision over every FOUND segment.
 - "translated" queries are published translations from the corpus, so their exact text
   is indexed; this measures matching of forwarded translations, not machine-translated
   or paraphrased ones.
-- Gold labels are compared at cluster level (identical normalized matn). A near-variant
-  of the gold hadith in another collection counts as wrong in the strict columns, which
-  makes them conservative. The "lenient" columns also accept clusters whose Arabic matn
-  contains the gold matn almost word for word (trigram word similarity >= 0.9), i.e.
-  the same hadith through another chain or collection. Gates use the strict columns.
+- Gold labels are compared at cluster level (identical normalized matn). FOUND
+  precision counts an answer as right when the gold is the best-matching wording shown
+  or a near-identical wording listed with it (policy Q9); "strict" only when the
+  best-matching wording itself is the gold. The "lenient" columns also accept clusters
+  whose Arabic matn contains the gold matn almost word for word (trigram word
+  similarity >= 0.9). The FOUND precision gate uses the Q9 value; strict is reported
+  next to it and was held at >= 0.96 on dev during calibration.
 - Negatives: hand-written everyday messages (not_hadith) and held-out hadiths with no
-  near-duplicate in the corpus (not_in_corpus).
+  near-duplicate in the corpus (not_in_corpus). Leave-gold-out negatives (positive
+  queries searched without their source, for sources with no near-duplicate) are used
+  in calibration (dev) and reported separately for test; they are not in the tables.
 - Not yet covered: misattributed and variant forwards, real forwards (OCR has its own
   report).
 - Every report, including those of earlier decision rules, is kept in `eval/reports/`;
   the history and the reasons for each change are in `eval/reports/README.md`.
 """
+
+
+def _render_q9(r: dict) -> str:  # type: ignore[type-arg]
+    grid = r.get("similar_grid") or []
+    if not grid:
+        return ""
+    th = r["thresholds"]
+    chosen = th.get("similar_min")
+    rows = "\n".join(
+        f"| {'none' if g['similar_min'] is None else g['similar_min']} | "
+        f"{int(g['dev_found_correct'])} | {g['dev_found_precision']:.3f} | "
+        f"{g['dev_found_precision_strict']:.3f} | {g['dev_negative_found_rate']:.3f} | "
+        f"{'yes' if g['feasible'] else 'no'} | "
+        f"{'**installed**' if g['similar_min'] == chosen and chosen is not None else ''} |"
+        for g in grid
+    )
+    o = r["test"]["overall"]
+    return f"""## Near-identical wording (policy Q9)
+
+Candidates whose Arabic matn is near-identical to the top match (`core/wording.py`:
+shared words in the same order, 2·matched / (words in both), the lower of both
+directions) are grouped with it: the reply shows the best-matching wording and lists
+the others as "similar wording also in", never as "the same hadith". Different hadiths
+are not grouped, so the decision stays CLOSEST when the top results differ.
+
+The cut-off was chosen on dev only. For each value the decision model and its cut-offs
+were refitted; a value is feasible when dev FOUND precision (Q9) >= 0.97, strict
+precision >= 0.96 and FOUND on <= 0.5% of dev not-in-corpus texts. The installed value
+is the strictest feasible one within 1% (of dev positive segments) of the most correct
+FOUND answers.
+
+| similar_min | dev correct FOUND | precision | strict | not-in-corpus FOUND | feasible | |
+|---|---|---|---|---|---|---|
+{rows}
+
+Test: {o["found_with_similar"]} of {o["found_segments"]} FOUND answers list a similar
+wording; FOUND precision {_fmt(o["found_precision"])} (strict
+{_fmt(o["found_precision_strict"])}).
+"""
+
+
+def _render_safety(r: dict) -> str:  # type: ignore[type-arg]
+    sf = r.get("not_in_corpus_safety")
+    if not sf:
+        return ""
+
+    def line(name: str, label: str) -> str:
+        x = sf[name]
+        if not x["items"]:
+            return f"| {label} | 0 | – | – | – | – |"
+        rate = _pct(x["found_rate"])
+        upper = _pct(x["found_rate_upper95"])
+        return (
+            f"| {label} | {x['items']} | {x['not_found']} | {x['found']} ({rate}; "
+            f"95% upper bound {upper}) | {x['closest_only']} | "
+            f"{x['found']} FOUND / {x['closest_only']} CLOSEST |"
+        )
+
+    return f"""## Not-in-corpus safety (gate: FOUND on at most 1%)
+
+| set | texts | NOT_FOUND | FOUND | CLOSEST only | of those not NOT_FOUND |
+|---|---|---|---|---|---|
+{line("not_in_corpus", "not_in_corpus (held-out hadiths; gate)")}
+{line("leave_out", "leave-gold-out (supplementary)")}
+
+A FOUND answer here would name a hadith the text does not come from; CLOSEST shows
+possible matches and asks the user to compare.
+
+"""
+
+
+def _pct(v: object) -> str:
+    return "–" if v is None else f"{float(v):.1%}"  # type: ignore[arg-type]
 
 
 def _ocr_set(split: str) -> tuple[str, str, str]:
@@ -603,6 +875,7 @@ def cmd_eval_ocr(
                     status=d.status.value,
                     ranked_clusters=[c.cluster_id for c in sr.candidates[:10]],
                     decided_clusters=[c.cluster_id for c in d.candidates],
+                    similar_clusters=[c.cluster_id for c in d.similar],
                 )
             )
         total_ms = (time.perf_counter() - t0) * 1000
@@ -818,14 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
     p.add_argument("--rerank", action="store_true", help="use the bge-reranker-v2-m3")
     p.add_argument("--rule", choices=["model", "threshold"], default="model")
-    p.add_argument(
-        "--labels",
-        choices=["strict", "lenient"],
-        default="strict",
-        help="calibrate with near-duplicates of the gold counted as correct (lenient)",
-    )
     p.add_argument("--tag", default="", help="suffix for the report file name")
-    p.add_argument("--variants", action="store_true", help="variant-aware decision (experiment)")
     p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
     p.add_argument(
         "--ocr-split", choices=["test", "dev"], default="test", help="OCR set for *-ocr commands"
@@ -850,9 +1116,7 @@ def main(argv: list[str] | None = None) -> int:
             install=not args.no_install,
             rerank=args.rerank,
             rule=args.rule,
-            labels=args.labels,
             tag_suffix=f"-{args.tag}" if args.tag else "",
-            variants=args.variants,
         )
     return 0
 

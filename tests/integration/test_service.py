@@ -154,3 +154,34 @@ def test_low_confidence_ocr_is_shown_not_searched(
     assert ok.ocr is not None
     assert not ok.ocr.low_confidence
     assert ok.segments[0].status == "FOUND"
+
+
+def test_similar_wording_is_attached_to_the_found_match(indexed_engine: Engine) -> None:
+    from sqlalchemy import text as sql
+
+    from hadith_check.core.decision import Candidate
+    from hadith_check.search.retriever import SearchResult
+
+    with indexed_engine.connect() as conn:
+        cid: dict[str, int] = dict(
+            conn.execute(
+                sql("SELECT key, cluster_id FROM hadiths WHERE key = ANY(:k)"),
+                {"k": ["hadith-api:bukhari:1", "hadith-api:abudawud:2"]},
+            ).all()
+        )
+
+    class Stub:
+        def search(self, query: str, exclude_clusters: object = ()) -> SearchResult:
+            return SearchResult(
+                [
+                    Candidate(cid["hadith-api:bukhari:1"], [], lexical=0.9),
+                    Candidate(cid["hadith-api:abudawud:2"], [], lexical=0.85, similar_to_top=0.97),
+                ]
+            )
+
+    th = Thresholds(model={"bias": 10.0}, found_prob=0.5, closest_prob=0.1, similar_min=0.9)
+    svc = CheckService(indexed_engine, Stub(), th, MODEL)  # type: ignore[arg-type]
+    seg = svc.check("نص", "en").segments[0]
+    assert seg.status == "FOUND"
+    assert [h.key for h in seg.matches[0].hadiths] == ["hadith-api:bukhari:1"]
+    assert [h.key for h in seg.matches[0].similar] == ["hadith-api:abudawud:2"]

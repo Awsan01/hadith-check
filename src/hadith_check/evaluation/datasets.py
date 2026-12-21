@@ -26,9 +26,12 @@ class MatchType(StrEnum):
     MISATTRIBUTED = "misattributed"
     NOT_HADITH = "not_hadith"
     NOT_IN_CORPUS = "not_in_corpus"
+    # A positive query searched with its source hadith removed from the index (only for
+    # sources with no near-duplicate elsewhere): a not-in-corpus text by construction.
+    LEAVE_OUT = "leave_out"
 
 
-NEGATIVE_TYPES = frozenset({MatchType.NOT_HADITH, MatchType.NOT_IN_CORPUS})
+NEGATIVE_TYPES = frozenset({MatchType.NOT_HADITH, MatchType.NOT_IN_CORPUS, MatchType.LEAVE_OUT})
 
 
 @dataclass(slots=True)

@@ -140,3 +140,74 @@ def test_calibrate_model_out_of_fold() -> None:
     assert stats["dev_found_precision"] >= 0.97
     assert stats["dev_found_correct"] >= 250
     assert th.closest_prob <= th.found_prob
+
+
+def test_calibrate_model_caps_found_on_not_in_corpus_texts() -> None:
+    from hadith_check.core.decision import FEATURES
+    from hadith_check.evaluation.calibrate import LabeledSegment, calibrate_model
+
+    rng = random.Random(5)
+
+    def seg(base: float, good: bool, negative: bool, group: str) -> LabeledSegment:
+        x = {k: base + rng.uniform(-0.2, 0.2) for k in FEATURES}
+        return LabeledSegment(x=x, top_correct=good, negative=negative, group=group)
+
+    segs = [seg(0.8, True, False, f"p{n}") for n in range(300)]
+    # Negatives that look a lot like positives: without the cap some would be FOUND.
+    segs += [seg(0.65, False, True, f"n{n}") for n in range(200)]
+    _, loose = calibrate_model(segs, target=0.6)
+    _, capped = calibrate_model(segs, target=0.6, neg_found_max=0.005)
+    assert loose["dev_negative_found_rate"] > 0.005
+    assert capped["dev_negative_found_rate"] <= 0.005
+    assert capped["negative_found_max"] == 0.005
+    assert capped["dev_found_correct"] <= loose["dev_found_correct"]
+
+
+def test_q9_precision_counts_the_listed_similar_wording() -> None:
+    from hadith_check.evaluation.metrics import ItemOutcome, SegmentOutcome
+
+    o = ItemOutcome("i", "exact", "ar", False, {7})
+    # FOUND shows cluster 3 as the best-matching wording and lists 7 as similar wording.
+    o.segments = [SegmentOutcome("FOUND", [3, 7], [3], similar_clusters=[7])]
+    r = summarize([o])
+    assert r["found_precision"] == 1.0
+    assert r["found_precision_strict"] == 0.0
+    assert r["found_with_similar"] == 1
+
+
+def test_negative_found_and_closest_split() -> None:
+    from hadith_check.evaluation.metrics import ItemOutcome, SegmentOutcome, wilson_upper
+
+    def neg(status: str) -> ItemOutcome:
+        o = ItemOutcome(status, "not_in_corpus", "ar", True, set())
+        o.segments = [SegmentOutcome(status, [1], [1] if status != "NOT_FOUND" else [])]
+        return o
+
+    outs = [neg("FOUND"), neg("CLOSEST"), neg("CLOSEST")] + [neg("NOT_FOUND")] * 97
+    r = summarize(outs)
+    assert r["negatives_found"] == 1
+    assert r["negatives_closest"] == 2
+    assert r["false_found_on_negatives"] == pytest.approx(0.01)
+    assert r["false_found_upper95"] == pytest.approx(wilson_upper(1, 100))
+    assert wilson_upper(0, 0) is None
+    assert 0.0 < wilson_upper(0, 180) < 0.03  # type: ignore[operator]
+
+
+def test_leave_out_items_use_only_isolated_single_sources() -> None:
+    from hadith_check.evaluation.run import leave_out_items
+
+    items = [
+        EvalItem("d1", "ar", MatchType.EXACT, ["hadith-api:a:1"], "نص أول"),
+        EvalItem("d2", "ar", MatchType.PARTIAL, ["hadith-api:a:2"], "نص ثان"),  # not isolated
+        EvalItem("d3", "ar", MatchType.MERGED, ["hadith-api:a:1", "hadith-api:a:3"], "نصان"),
+        EvalItem("d4", "en", MatchType.NOT_HADITH, [], "hello"),
+    ]
+    out, extra = leave_out_items(
+        items, {"hadith-api:a:1", "hadith-api:a:3"}, {"hadith-api:a:1": 11}
+    )
+    assert [it.id for it in out] == ["d1-lo"]
+    assert out[0].match_type is MatchType.LEAVE_OUT
+    assert out[0].is_negative
+    assert out[0].gold_hadith_ids == []
+    assert out[0].input_text == "نص أول"
+    assert extra == {"d1-lo": 11}

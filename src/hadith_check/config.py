@@ -36,9 +36,6 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     # Optional cross-encoder reranker (bge-reranker-v2-m3); costly on small CPUs.
     reranker_enabled: bool = False
-    # Treat the same hadith in other wording or collections as one answer in the decision
-    # (experimental; needs a decision model fitted with it, see eval/reports/README.md).
-    variant_aware: bool = False
     # Separate several hadiths pasted into one paragraph (see core/split.py).
     split_merged: bool = False
     heartbeat_url: str = ""  # optional uptime monitor ping (e.g. healthchecks.io)

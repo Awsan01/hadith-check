@@ -166,3 +166,74 @@ def test_installed_thresholds_are_a_usable_model() -> None:
     assert th.model is not None
     assert set(th.model) == {*FEATURES, "bias"}
     assert 0 < th.closest_prob <= th.found_prob < 1
+
+
+# --- near-identical wording (Q9) ---------------------------------------------------
+
+GROUP_MODEL = {"bias": -5.0, "lexical_margin": 10.0}
+
+
+def _q9(cid: int, lexical: float, similar_to_top: float = 0.0) -> Candidate:
+    return Candidate(cid, [cid], lexical=lexical, similar_to_top=similar_to_top)
+
+
+def test_near_identical_wording_is_grouped_and_found() -> None:
+    from hadith_check.core.decision import features
+
+    top, twin, other = _q9(1, 0.95), _q9(2, 0.94, 0.97), _q9(3, 0.3, 0.2)
+    th = Thresholds(model=GROUP_MODEL, found_prob=0.7, closest_prob=0.001, similar_min=0.9)
+    # Without grouping the twin competes: tiny margin, not FOUND.
+    assert features([top, twin, other])["lexical_margin"] == pytest.approx(0.01)
+    ungrouped = Thresholds(model=GROUP_MODEL, found_prob=0.7, closest_prob=0.001)
+    assert decide([top, twin, other], ungrouped).status is Status.CLOSEST
+    # Grouped, it no longer competes; it is listed as similar wording.
+    assert features([top, twin, other], 0.9)["lexical_margin"] == pytest.approx(0.65)
+    d = decide([top, twin, other], th)
+    assert d.status is Status.FOUND
+    assert [c.cluster_id for c in d.candidates] == [1]
+    assert [c.cluster_id for c in d.similar] == [2]
+
+
+def test_found_shows_the_best_matching_wording_of_the_group() -> None:
+    top, twin = _q9(1, 0.90), _q9(2, 0.99, 0.95)  # the twin matches the message better
+    th = Thresholds(model=GROUP_MODEL, found_prob=0.7, closest_prob=0.3, similar_min=0.9)
+    d = decide([top, twin, _q9(3, 0.1)], th)
+    assert d.status is Status.FOUND
+    assert [c.cluster_id for c in d.candidates] == [2]
+    assert [c.cluster_id for c in d.similar] == [1]
+
+
+def test_different_hadiths_are_not_grouped_and_stay_closest() -> None:
+    top, close, third = _q9(1, 0.9), _q9(2, 0.89, 0.6), _q9(3, 0.88, 0.0)
+    th = Thresholds(model=GROUP_MODEL, found_prob=0.7, closest_prob=0.001, similar_min=0.9)
+    d = decide([top, close, third], th)
+    assert d.status is Status.CLOSEST
+    assert [c.cluster_id for c in d.candidates] == [1, 2, 3]
+    assert d.similar == []
+
+
+def test_closest_lists_different_hadiths_and_keeps_the_group_together() -> None:
+    top, twin = _q9(1, 0.6), _q9(2, 0.55, 0.95)
+    rest = [_q9(3, 0.58), _q9(4, 0.57), _q9(5, 0.56)]
+    th = Thresholds(model=GROUP_MODEL, found_prob=0.99, closest_prob=0.001, similar_min=0.9)
+    d = decide([top, twin, *rest], th)
+    assert d.status is Status.CLOSEST
+    assert [c.cluster_id for c in d.candidates] == [1, 3, 4]
+    assert [c.cluster_id for c in d.similar] == [2]
+
+
+def test_no_grouping_without_a_cut_off() -> None:
+    from hadith_check.core.decision import grouped
+
+    cands = [_q9(1, 0.9), _q9(2, 0.9, 1.0)]
+    assert grouped(cands, None) == [False, False]
+    assert grouped(cands, 0.9) == [False, True]
+    assert decide(cands, Thresholds(model=GROUP_MODEL, found_prob=0.7)).similar == []
+
+
+@pytest.mark.parametrize("bad", [0.2, 1.5, "0.9"])
+def test_thresholds_reject_a_bad_similar_cut_off(tmp_path: Path, bad: object) -> None:
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"similar_min": bad}))
+    with pytest.raises(ValueError, match="similar_min"):
+        Thresholds.load(p)

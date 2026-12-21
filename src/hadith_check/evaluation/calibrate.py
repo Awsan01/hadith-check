@@ -88,9 +88,14 @@ def calibrate(
 
 @dataclass(frozen=True, slots=True)
 class LabeledSegment:
-    x: dict[str, float]  # core.decision.features(candidates)
+    x: dict[str, float]  # core.decision.features(candidates, similar_min)
+    # The answer is right: a gold hadith is the best-matching wording shown, or one of
+    # the near-identical wordings listed with it (policy Q9).
     top_correct: bool
-    negative: bool
+    negative: bool  # the item has no gold (not_hadith, not_in_corpus, leave-out)
+    group: str = ""  # item id: all segments of one query share a fold
+    strict_correct: bool | None = None  # the best-matching wording itself is a gold
+    closest_negative: bool | None = None  # counts for the CLOSEST cut-off (default: negative)
 
 
 def fit_logistic(
@@ -124,37 +129,65 @@ def calibrate_model(
     segs: list[LabeledSegment],
     target: float = 0.97,
     neg_keep: float = 0.90,
+    neg_found_max: float | None = None,
     folds: int = 5,
     seed: int = 7,
+    similar_min: float | None = None,
 ) -> tuple[Thresholds, dict[str, float]]:
     """Fit the decision model on dev segments.
 
     Cut-offs are chosen on out-of-fold probabilities (each segment scored by a model
-    that did not see it), which is less optimistic than choosing them in-sample:
-    FOUND = lowest probability whose FOUND precision is >= ``target``; CLOSEST = the
-    ``neg_keep`` quantile of the negatives' probabilities.
+    that did not see it; all segments of one query, including its leave-gold-out copy,
+    share a fold), which is less optimistic than choosing them in-sample:
+
+    - FOUND: the probability that gives the most FOUND segments with FOUND precision
+      >= ``target`` and, when ``neg_found_max`` is set, at most that share of negative
+      items with a FOUND segment (the not-in-corpus safety constraint);
+    - CLOSEST: the ``neg_keep`` quantile of the negatives' probabilities.
     """
     from hadith_check.core.decision import FEATURES
 
     x = np.array([[s.x[k] for k in FEATURES] for s in segs], dtype=float)
     y = np.array([float(s.top_correct) for s in segs])
+    strict = np.array(
+        [float(s.top_correct if s.strict_correct is None else s.strict_correct) for s in segs]
+    )
     neg = np.array([s.negative for s in segs])
+    cneg = np.array(
+        [s.negative if s.closest_negative is None else s.closest_negative for s in segs]
+    )
+    groups = [s.group or str(i) for i, s in enumerate(segs)]
     rng = np.random.default_rng(seed)
-    fold = rng.integers(0, folds, size=len(segs))
+    gfold = {g: int(rng.integers(0, folds)) for g in sorted(set(groups))}
+    fold = np.array([gfold[g] for g in groups])
     oof = np.zeros(len(segs))
     for f in range(folds):
         tr, te = fold != f, fold == f
+        if not te.any():
+            continue
         w, b, m, sd = fit_logistic(x[tr], y[tr])
         oof[te] = _predict(x[te], w, b, m, sd)
+
+    # A negative item counts as FOUND when any of its segments is FOUND.
+    neg_item_p: dict[str, float] = {}
+    for g, p, is_neg in zip(groups, oof, neg, strict=True):
+        if is_neg:
+            neg_item_p[g] = max(neg_item_p.get(g, 0.0), float(p))
+    neg_items = np.array(sorted(neg_item_p.values()))
+
+    def neg_rate(t: float) -> float:
+        return float((neg_items >= t).mean()) if len(neg_items) else 0.0
 
     found_prob = 1.01
     best_n = 0
     for t in np.unique(np.round(oof, 4))[::-1]:
         sel = oof >= t
         n = int(sel.sum())
+        if neg_found_max is not None and neg_rate(float(t)) > neg_found_max:
+            break  # the share only grows as the cut-off goes down
         if n and (y[sel].mean() >= target) and n > best_n:
             found_prob, best_n = float(t), n
-    neg_p = oof[neg] if neg.any() else np.array([0.0])
+    neg_p = oof[cneg] if cneg.any() else np.array([0.0])
     closest_prob = min(float(np.quantile(neg_p, neg_keep)) + 1e-4, found_prob)
 
     w, b, m, sd = fit_logistic(x, y)
@@ -167,13 +200,19 @@ def calibrate_model(
         model=model,
         found_prob=round(found_prob, 4),
         closest_prob=round(closest_prob, 4),
+        similar_min=similar_min,
     )
     stats = {
         "dev_segments": float(len(segs)),
         "dev_found_correct": float((y[sel] == 1).sum()),
         "dev_found_precision": float(y[sel].mean()) if sel.any() else float("nan"),
+        "dev_found_precision_strict": float(strict[sel].mean()) if sel.any() else float("nan"),
+        "dev_negative_items": float(len(neg_items)),
+        "dev_negative_found_rate": neg_rate(found_prob),
         "target_precision": target,
         "negative_keep": neg_keep,
         "folds": float(folds),
     }
+    if neg_found_max is not None:
+        stats["negative_found_max"] = neg_found_max
     return th, stats

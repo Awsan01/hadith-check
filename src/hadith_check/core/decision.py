@@ -3,6 +3,13 @@
 Candidates are clusters of hadiths (identical normalized matn across collections), so
 the same text in Bukhari and Muslim is one candidate, not two competing ones.
 
+Near-identical wording (policy Q9, ``core.wording``): candidates whose Arabic matn is
+near-identical to the top one's (similarity >= ``Thresholds.similar_min``, calibrated on
+dev) are grouped with it. They do not count as competing answers, so the decision can
+be FOUND; the reply then shows the best-matching wording of the group and lists the
+others as "similar wording also in". Different hadiths are never grouped, so when the
+top results are different hadiths the decision stays CLOSEST.
+
 Two decision rules share this module:
 - a small logistic model over retrieval features (``features``) that estimates the
   probability that the top candidate is the right hadith; FOUND and CLOSEST are
@@ -26,8 +33,10 @@ __all__ = [
     "Decision",
     "Status",
     "Thresholds",
+    "best_wording",
     "decide",
     "features",
+    "grouped",
     "margin",
     "probability",
 ]
@@ -42,7 +51,7 @@ FEATURES = (
     "agree",
     "lexical_ties",
     "rrf_margin",
-    "variants",
+    "similar",
 )
 
 
@@ -62,9 +71,9 @@ class Candidate:
     lexical: float = 0.0  # best trigram word similarity on the normalized matn
     ranks: dict[str, int] = field(default_factory=dict)  # per-signal rank (1-based)
     rerank: float | None = None  # cross-encoder relevance 0..1, when the reranker is on
-    # The same hadith as the top candidate in other words or another collection (its
-    # Arabic matn contains, or is contained in, the top one's almost word for word).
-    variant_of_top: bool = False
+    # Word-sequence similarity of this candidate's Arabic matn to the top candidate's
+    # (core.wording); 0 for the top candidate itself and beyond the first few.
+    similar_to_top: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +88,8 @@ class Thresholds:
     model: dict[str, float] | None = None
     found_prob: float = 0.9
     closest_prob: float = 0.5
+    # Near-identical wording cut-off (Q9); None: no grouping.
+    similar_min: float | None = None
 
     @classmethod
     def load(cls, path: Path) -> Thresholds:
@@ -89,6 +100,9 @@ class Thresholds:
             isinstance(model, dict) and all(isinstance(v, int | float) for v in model.values())
         ):
             raise ValueError(f"{path}: 'model' must map feature names to weights")
+        sim = fields.get("similar_min")
+        if sim is not None and not (isinstance(sim, int | float) and 0.5 <= sim <= 1.0):
+            raise ValueError(f"{path}: 'similar_min' must be between 0.5 and 1.0")
         return cls(**fields)
 
     def to_dict(self) -> dict[str, object]:
@@ -98,8 +112,20 @@ class Thresholds:
 @dataclass(frozen=True, slots=True)
 class Decision:
     status: Status
-    candidates: list[Candidate]  # FOUND: the match; CLOSEST: up to max_closest; else []
+    # FOUND: the best-matching wording; CLOSEST: up to max_closest different hadiths,
+    # the first being the best-matching wording of the top group; NOT_FOUND: []
+    candidates: list[Candidate]
     probability: float | None = None  # internal only; never shown to users
+    # Near-identical wordings grouped with candidates[0] ("similar wording also in").
+    similar: list[Candidate] = field(default_factory=list)
+
+
+def grouped(candidates: list[Candidate], similar_min: float | None) -> list[bool]:
+    """For each candidate: is its wording near-identical to the top one's (Q9)?
+    The top candidate itself is never flagged."""
+    if similar_min is None:
+        return [False] * len(candidates)
+    return [i > 0 and c.similar_to_top >= similar_min for i, c in enumerate(candidates)]
 
 
 def margin(candidates: list[Candidate]) -> float:
@@ -112,34 +138,35 @@ def margin(candidates: list[Candidate]) -> float:
     return candidates[0].dense - best_other
 
 
-def _gap(candidates: list[Candidate], attr: str) -> float:
-    """Top score minus the best score of a *different* hadith (variants of the top one
-    are the same hadith, so they do not count as competition)."""
+def _gap(candidates: list[Candidate], attr: str, group: list[bool]) -> float:
+    """Top score minus the best score of a candidate outside the top's group
+    (near-identical wordings of the top do not count as competition)."""
     top = float(getattr(candidates[0], attr))
-    rest = [float(getattr(c, attr)) for c in candidates[1:] if not c.variant_of_top]
+    rest = [float(getattr(c, attr)) for c, g in zip(candidates, group, strict=True) if not g][1:]
     return top - max(rest) if rest else top
 
 
-def features(candidates: list[Candidate]) -> dict[str, float]:
+def features(candidates: list[Candidate], similar_min: float | None = None) -> dict[str, float]:
     """Retrieval features of the top candidate, relative to the others."""
     if not candidates:
         return dict.fromkeys(FEATURES, 0.0)
+    group = grouped(candidates, similar_min)
     top = candidates[0]
     agree = sum(1 for name in ("dense", "sparse", "lexical") if top.ranks.get(name) == 1)
-    others = [c for c in candidates[1:] if not c.variant_of_top]
+    others = [c for c, g in zip(candidates[1:], group[1:], strict=True) if not g]
     ties = sum(1 for c in others if c.lexical >= top.lexical - 0.02)
-    variants = sum(1 for c in candidates[1:] if c.variant_of_top)
+    similar = sum(group)
     return {
         "dense": top.dense,
         "sparse": top.sparse,
         "lexical": top.lexical,
-        "dense_margin": _gap(candidates, "dense"),
-        "sparse_margin": _gap(candidates, "sparse"),
-        "lexical_margin": _gap(candidates, "lexical"),
+        "dense_margin": _gap(candidates, "dense", group),
+        "sparse_margin": _gap(candidates, "sparse", group),
+        "lexical_margin": _gap(candidates, "lexical", group),
         "agree": agree / 3.0,
         "lexical_ties": math.log1p(ties),
-        "rrf_margin": 100.0 * _gap(candidates, "rrf"),
-        "variants": math.log1p(variants),
+        "rrf_margin": 100.0 * _gap(candidates, "rrf", group),
+        "similar": math.log1p(similar),
     }
 
 
@@ -149,17 +176,30 @@ def probability(feats: dict[str, float], model: dict[str, float]) -> float:
     return 1.0 / (1.0 + math.exp(-z))
 
 
+def best_wording(
+    candidates: list[Candidate], group: list[bool]
+) -> tuple[Candidate, list[Candidate]]:
+    """The top group's best-matching wording (highest lexical similarity to the message,
+    ties broken by fused rank) and the group's other wordings, in fused-rank order."""
+    members = [candidates[0], *(c for c, g in zip(candidates, group, strict=True) if g)]
+    i_best = max(range(len(members)), key=lambda i: (members[i].lexical, -i))
+    return members[i_best], members[:i_best] + members[i_best + 1 :]
+
+
 def decide(candidates: list[Candidate], th: Thresholds) -> Decision:
     """Decide on candidates already ordered by fused rank (best first)."""
     if not candidates:
         return Decision(Status.NOT_FOUND, [])
     if th.model is not None:
-        p = probability(features(candidates), th.model)
+        group = grouped(candidates, th.similar_min)
+        p = probability(features(candidates, th.similar_min), th.model)
+        if p < th.closest_prob:
+            return Decision(Status.NOT_FOUND, [], p)
+        best, similar = best_wording(candidates, group)
         if p >= th.found_prob:
-            return Decision(Status.FOUND, [candidates[0]], p)
-        if p >= th.closest_prob:
-            return Decision(Status.CLOSEST, candidates[: th.max_closest], p)
-        return Decision(Status.NOT_FOUND, [], p)
+            return Decision(Status.FOUND, [best], p, similar)
+        others = [c for c, g in zip(candidates[1:], group[1:], strict=True) if not g]
+        return Decision(Status.CLOSEST, [best, *others][: th.max_closest], p, similar)
     top = candidates[0]
     if top.lexical >= th.found_lexical or (
         top.dense >= th.found_dense and margin(candidates) >= th.found_margin

@@ -6,10 +6,15 @@ retrieving Muslim's copy of a hadith whose gold label is Bukhari counts as corre
 
 - Recall@k: share of an item's gold clusters found in the top k (merged over segments).
 - MRR: reciprocal rank of the first gold cluster (positives only).
-- FOUND precision: share of FOUND segments whose match is a gold cluster (all items).
+- FOUND precision: share of FOUND segments whose answer contains a gold cluster: the
+  best-matching wording shown, or a near-identical wording listed with it as "similar
+  wording also in" (policy Q9). "strict": the best-matching wording itself is gold.
 - Coverage: share of positive items with at least one FOUND segment.
 - CLOSEST rate: share of positive items with no FOUND but at least one CLOSEST.
 - NOT_FOUND accuracy: share of negative items whose segments are all NOT_FOUND.
+- Negatives FOUND / CLOSEST: share of negative items with a FOUND segment (the
+  not-in-corpus safety gate), and with CLOSEST but no FOUND; ``*_upper95`` is the
+  Wilson 95% upper confidence bound of the FOUND share.
 - Latency p50/p95 per item, in milliseconds.
 - "lenient" variants also accept near-duplicates of the gold hadith: another cluster
   whose Arabic matn contains the gold matn almost word for word (the same hadith through
@@ -23,7 +28,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-__all__ = ["ItemOutcome", "SegmentOutcome", "summarize", "summarize_groups"]
+__all__ = ["ItemOutcome", "SegmentOutcome", "summarize", "summarize_groups", "wilson_upper"]
 
 KS = (1, 5, 10)
 
@@ -33,6 +38,7 @@ class SegmentOutcome:
     status: str  # FOUND / CLOSEST / NOT_FOUND
     ranked_clusters: list[int]  # best first
     decided_clusters: list[int]  # FOUND: [match]; CLOSEST: shown candidates
+    similar_clusters: list[int] = field(default_factory=list)  # Q9 group of decided[0]
 
 
 @dataclass(slots=True)
@@ -78,20 +84,31 @@ def _rr(o: ItemOutcome) -> float:
     return 0.0
 
 
+def wilson_upper(k: int, n: int, z: float = 1.96) -> float | None:
+    """Upper bound of the Wilson score interval for a proportion k/n."""
+    if n == 0:
+        return None
+    p = k / n
+    centre = p + z * z / (2 * n)
+    spread = z * ((p * (1 - p) + z * z / (4 * n)) / n) ** 0.5
+    return float((centre + spread) / (1 + z * z / n))
+
+
+def _answer(s: SegmentOutcome) -> set[int]:
+    """Clusters a FOUND answer shows: the best-matching wording and its Q9 group."""
+    return {s.decided_clusters[0], *s.similar_clusters} if s.decided_clusters else set()
+
+
 def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
     pos = [o for o in outcomes if not o.negative]
     neg = [o for o in outcomes if o.negative]
-    found = [
-        (s.decided_clusters[0] in o.gold_clusters)
-        for o in outcomes
-        for s in o.segments
-        if s.status == "FOUND" and s.decided_clusters
+    found_segs = [
+        (o, s) for o in outcomes for s in o.segments if s.status == "FOUND" and s.decided_clusters
     ]
+    found = [bool(_answer(s) & o.gold_clusters) for o, s in found_segs]
+    found_strict = [s.decided_clusters[0] in o.gold_clusters for o, s in found_segs]
     found_lenient = [
-        (s.decided_clusters[0] in (o.gold_clusters | o.equivalent_clusters))
-        for o in outcomes
-        for s in o.segments
-        if s.status == "FOUND" and s.decided_clusters
+        bool(_answer(s) & (o.gold_clusters | o.equivalent_clusters)) for o, s in found_segs
     ]
     lat = np.array([o.latency_ms for o in outcomes]) if outcomes else np.array([0.0])
 
@@ -111,7 +128,9 @@ def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
     res["mrr"] = mean([_rr(o) for o in pos])
     res["found_segments"] = len(found)
     res["found_precision"] = mean([float(x) for x in found])
+    res["found_precision_strict"] = mean([float(x) for x in found_strict])
     res["found_precision_lenient"] = mean([float(x) for x in found_lenient])
+    res["found_with_similar"] = sum(1 for _, s in found_segs if s.similar_clusters)
 
     def lenient_recall5(o: ItemOutcome) -> float:
         alts = o.gold_alternatives or [{g} for g in o.gold_clusters]
@@ -127,7 +146,13 @@ def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
     )
     res["closest_has_gold"] = mean(
         [
-            float(any(c in o.gold_clusters for s in o.segments for c in s.decided_clusters))
+            float(
+                any(
+                    c in o.gold_clusters
+                    for s in o.segments
+                    for c in (*s.decided_clusters, *s.similar_clusters)
+                )
+            )
             for o in pos
             if not any_status(o, "FOUND") and any_status(o, "CLOSEST")
         ]
@@ -135,7 +160,13 @@ def summarize(outcomes: list[ItemOutcome]) -> dict[str, float | int | None]:
     res["not_found_accuracy"] = mean(
         [float(all(s.status == "NOT_FOUND" for s in o.segments)) for o in neg]
     )
-    res["false_found_on_negatives"] = mean([float(any_status(o, "FOUND")) for o in neg])
+    neg_found = sum(1 for o in neg if any_status(o, "FOUND"))
+    neg_closest = sum(1 for o in neg if not any_status(o, "FOUND") and any_status(o, "CLOSEST"))
+    res["negatives_found"] = neg_found
+    res["negatives_closest"] = neg_closest
+    res["false_found_on_negatives"] = neg_found / len(neg) if neg else None
+    res["false_found_upper95"] = wilson_upper(neg_found, len(neg))
+    res["negatives_closest_rate"] = neg_closest / len(neg) if neg else None
     res["latency_p50_ms"] = float(np.percentile(lat, 50))
     res["latency_p95_ms"] = float(np.percentile(lat, 95))
     return res

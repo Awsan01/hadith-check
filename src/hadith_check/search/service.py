@@ -45,7 +45,7 @@ class CheckService:
     def check(self, message: str, lang: LangCode) -> CheckResponse:
         t0 = time.perf_counter()
         results = check(self.retriever, message, self.thresholds, split_merged=self.split_merged)
-        decided = [c for r in results for c in r.decision.candidates]
+        decided = [c for r in results for c in (*r.decision.candidates, *r.decision.similar)]
         prefer = {c.cluster_id: c.hadith_ids for c in decided}
         with self.engine.connect() as conn:
             clusters, _ = load_hadiths(conn, lang, cluster_ids=prefer, prefer=prefer)
@@ -61,6 +61,11 @@ class CheckService:
                 for c in r.decision.candidates
                 if clusters.get(c.cluster_id)
             ]
+            if matches and matches[0].cluster_id == r.decision.candidates[0].cluster_id:
+                # Near-identical wordings of the best match, each listed on its own.
+                matches[0].similar = [
+                    h for c in r.decision.similar for h in clusters.get(c.cluster_id, [])
+                ]
             # A decision whose hadiths cannot be loaded is reported as NOT_FOUND, never
             # as a match without its text.
             status = r.decision.status.value if matches else "NOT_FOUND"
