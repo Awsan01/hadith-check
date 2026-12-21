@@ -58,3 +58,23 @@ def test_review_doc_is_up_to_date() -> None:
     spec.loader.exec_module(mod)
     doc = (ROOT / "docs" / "I18N_REVIEW.md").read_text(encoding="utf-8")
     assert doc == mod.render(), "run: uv run python scripts/i18n_review.py"
+
+
+@pytest.mark.parametrize(
+    ("lang", "beta", "not_fatwa"),
+    [
+        ("en", "beta", "not a fatwa"),
+        ("tr", "beta", "fetva değildir"),
+        ("ar", "تجريبي", "ليست فتوى"),
+    ],
+)
+def test_bot_profile_texts_fit_telegram_and_say_beta_not_fatwa(
+    lang: str, beta: str, not_fatwa: str
+) -> None:
+    i = I18n(lang)
+    description, about = i.t("bot.description"), i.t("bot.short_description")
+    assert len(description) <= 512  # Telegram: shown before the user presses Start
+    assert len(about) <= 120  # Telegram: the profile's "about" text
+    for text in (description, about):
+        assert beta in text.lower()
+        assert not_fatwa in text

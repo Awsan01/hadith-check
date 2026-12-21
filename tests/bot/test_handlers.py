@@ -77,7 +77,7 @@ def _deps(api: Any = None, limit: int = 20) -> h.BotDeps:
         limiter=RateLimiter(limit),
         prefs=LanguagePrefs(),
         salt="test-salt",
-        bot_username="hadithcheck",
+        bot_username="CheckHadithBot",
         source_versions={
             "hadith_api_version": "df57907",
             "he_ar": "v1",
@@ -270,7 +270,7 @@ async def test_share_callbacks() -> None:
     await h.cb_share(q, deps)
     assert deps.api.lookups == [("hadith-api:bukhari:1", "en")]  # type: ignore[attr-defined]
     text = q.message.answer.await_args.args[0]
-    assert "@hadithcheck" in text
+    assert "@CheckHadithBot" in text
     assert I18n("en").t("safety.not_fatwa") in text
     q2 = _query("sh:f:hadith-api:bukhari:999999")
     await h.cb_share(q2, deps)
@@ -278,7 +278,8 @@ async def test_share_callbacks() -> None:
     q3 = _query("sh:n")
     await h.cb_share(q3, deps)
     assert (
-        I18n("en").t("share.not_found", bot="hadithcheck") in q3.message.answer.await_args.args[0]
+        I18n("en").t("share.not_found", bot="CheckHadithBot")
+        in q3.message.answer.await_args.args[0]
     )
 
 

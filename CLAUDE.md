@@ -17,7 +17,7 @@ verified data, not a chatbot. No LLM is used anywhere in the answer path.
 | Display name | Hadith Check · تحقّق من الحديث · Hadis Kontrol |
 | Workflow | direct-to-main |
 | Deploy target | Oracle Always Free (ARM) |
-| Bot | `@hadithcheck` |
+| Bot | `@CheckHadithBot` |
 | Domain | none → long polling |
 | Git author | `Awsan A. H. Khaled <189154383+Awsan01@users.noreply.github.com>` |
 | GitHub user | `Awsan01` |

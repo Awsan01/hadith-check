@@ -146,3 +146,24 @@ footer {
 
 .chooser { text-align: center; padding-block: 4rem; }
 .chooser p { font-size: 1.3rem; }
+
+.badge {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.beta {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--reply);
+  border-radius: 0.4rem;
+  font-size: 0.95rem;
+}

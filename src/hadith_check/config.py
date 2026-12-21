@@ -44,7 +44,7 @@ class Settings(BaseSettings):
 
     # --- Telegram bot ---
     telegram_bot_token: SecretStr | None = None
-    telegram_bot_username: str = "hadithcheck"
+    telegram_bot_username: str = "CheckHadithBot"
     bot_mode: str = "polling"  # "webhook" only when DOMAIN is set
     domain: str = ""
     webhook_secret: SecretStr | None = None  # checked on every webhook update

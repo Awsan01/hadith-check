@@ -65,6 +65,6 @@
   "cmd.sources": "Sources and credits",
   "cmd.privacy": "Privacy",
   "cmd.about": "About this project",
-  "bot.short_description": "Checks forwarded hadiths against trusted collections. Search results, not fatwas.",
-  "bot.description": "Forward or send a hadith (text or screenshot) in Arabic, Turkish or English. I search trusted collections and reply with the source, the gradings exactly as recorded, a published translation and links.\n\nI only search: I never write or change any hadith text. Not found does not mean fabricated. This is a search result, not a fatwa. Free and open source."
+  "bot.short_description": "Beta search tool: checks forwarded hadiths against trusted collections. A search result, not a fatwa.",
+  "bot.description": "Hadith Check (beta) is a search tool for hadiths that people forward. Send or forward a hadith in Arabic, Turkish or English, as text or a screenshot. I search trusted collections and reply with the source, the gradings exactly as recorded, a published translation and links.\n\nI only search: I never write or change any hadith text. Not found does not mean fabricated. This is a search result, not a fatwa; please ask a qualified scholar. Free and open source."
 }

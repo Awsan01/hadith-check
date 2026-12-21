@@ -1,9 +1,9 @@
-# Privacy policy — Hadith Check (@hadithcheck)
+# Privacy policy — Hadith Check (@CheckHadithBot)
 
 Last updated: 2026-12-19
 
 Hadith Check is designed to keep as little data as possible. This policy applies to
-the Telegram bot `@hadithcheck` and to the service that answers it. It is written with
+the Telegram bot `@CheckHadithBot` and to the service that answers it. It is written with
 the Turkish Personal Data Protection Law (KVKK, No. 6698) and the EU General Data
 Protection Regulation (GDPR) in mind.
 

@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 FIXTURE = ROOT / "tests" / "fixtures" / "hadith-api" / "editions"
-BOT_URL = "https://t.me/hadithcheck"
+BOT_URL = "https://t.me/CheckHadithBot"
 REPO = "https://github.com/Awsan01/hadith-check"
 LANG_NAMES = {"ar": "العربية", "tr": "Türkçe", "en": "English"}
 
@@ -28,7 +28,9 @@ T: dict[str, dict[str, str]] = {
         "tagline": "Got a hadith in a forwarded message? Check it before you share it.",
         "lead": "Hadith Check is a free Telegram bot. Send or forward a hadith, as text or as a screenshot, in Arabic, Turkish or English. It searches trusted collections and shows the source, the scholars' gradings exactly as recorded, and a published translation.",
         "cta": "Open in Telegram",
-        "cta_note": "@hadithcheck · free · no sign-up · launching soon",
+        "cta_note": "@CheckHadithBot · free · no sign-up · launching soon",
+        "badge": "Beta",
+        "beta": "Beta: this is an early version. Results can be wrong or incomplete. It is a search tool, not a fatwa: please check anything important with a qualified scholar.",
         "how_h": "How it works",
         "how1_h": "Send or forward",
         "how1": "A message, a forwarded post, or a screenshot. In groups, reply to the message with /check.",
@@ -76,7 +78,9 @@ T: dict[str, dict[str, str]] = {
         "tagline": "İletilen bir mesajda hadis mi var? Paylaşmadan önce kontrol edin.",
         "lead": "Hadis Kontrol ücretsiz bir Telegram botudur. Arapça, Türkçe veya İngilizce bir hadisi metin ya da ekran görüntüsü olarak gönderin veya iletin. Güvenilir kaynaklarda arar; kaynağı, âlimlerin hükümlerini kayıtlı olduğu şekliyle ve yayımlanmış bir tercümeyi gösterir.",
         "cta": "Telegram'da aç",
-        "cta_note": "@hadithcheck · ücretsiz · kayıt gerekmez · yakında yayında",
+        "cta_note": "@CheckHadithBot · ücretsiz · kayıt gerekmez · yakında yayında",
+        "badge": "Beta",
+        "beta": "Beta: Bu erken bir sürümdür. Sonuçlar hatalı veya eksik olabilir. Bu bir arama aracıdır, fetva değildir: önemli konularda lütfen yetkin bir âlime danışın.",
         "how_h": "Nasıl çalışır",
         "how1_h": "Gönderin veya iletin",
         "how1": "Bir mesaj, iletilmiş bir gönderi veya ekran görüntüsü. Gruplarda mesajı /check ile yanıtlayın.",
@@ -124,7 +128,9 @@ T: dict[str, dict[str, str]] = {
         "tagline": "وصلك حديث في رسالة متداولة؟ تحقّق منه قبل أن تنشره.",
         "lead": "«تحقّق من الحديث» بوت مجاني على تيليجرام. أرسل حديثًا أو أعِد توجيهه، نصًّا أو لقطة شاشة، بالعربية أو التركية أو الإنجليزية. يبحث في مجموعات موثوقة ويعرض المصدر، وأحكام العلماء كما وردت في المصدر، وترجمة منشورة.",
         "cta": "افتح في تيليجرام",
-        "cta_note": "‎@hadithcheck · مجاني · بلا تسجيل · قريبًا",
+        "cta_note": "‎@CheckHadithBot · مجاني · بلا تسجيل · قريبًا",
+        "badge": "تجريبي",
+        "beta": "نسخة تجريبية: هذا إصدار مبكر، وقد تكون النتائج خاطئة أو ناقصة. هذه أداة بحث وليست فتوى؛ فارجع إلى عالم مختص في كل أمر مهم.",
         "how_h": "كيف يعمل",
         "how1_h": "أرسل أو أعِد التوجيه",
         "how1": "رسالة، أو منشور معاد توجيهه، أو لقطة شاشة. في المجموعات: ردّ على الرسالة بالأمر /check.",
@@ -232,10 +238,11 @@ def page(lang: str) -> str:
 <body>
   <a class="skip" href="#main">{_e(t["name"])}</a>
   <header class="top">
-    <span class="brand">{_e(t["name"])}</span>
+    <span class="brand">{_e(t["name"])} <span class="badge">{_e(t["badge"])}</span></span>
     <nav aria-label="Language">{other}</nav>
   </header>
   <main id="main">
+    <p class="beta" role="note">{_e(t["beta"])}</p>
     <section class="hero">
       <h1>{_e(t["tagline"])}</h1>
       <p class="lead">{_e(t["lead"])}</p>

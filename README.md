@@ -3,10 +3,12 @@
 [![CI](https://github.com/Awsan01/hadith-check/actions/workflows/ci.yml/badge.svg)](https://github.com/Awsan01/hadith-check/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-> **Status:** v0.1 in progress. The bot is not live yet.
-> Website: https://awsan01.github.io/hadith-check/ · Bot: [@hadithcheck](https://t.me/hadithcheck)
+> **Status: beta (v0.1).** This is an early version: results can be wrong or incomplete.
+> It is a search tool, not a fatwa; please check anything important with a qualified
+> scholar. The bot is not live yet.
+> Website: https://awsan01.github.io/hadith-check/ · Bot: [@CheckHadithBot](https://t.me/CheckHadithBot)
 
-An open-source Telegram bot (`@hadithcheck`) that checks hadiths people forward.
+An open-source Telegram bot (`@CheckHadithBot`) that checks hadiths people forward.
 Send it a message or a screenshot in Arabic, Turkish or English. It searches trusted
 collections and replies with the source, the scholars' gradings exactly as recorded, a
 published translation when one exists, and links to the source.
@@ -45,9 +47,13 @@ gelmez; bir âlime danışın. *Bu bir arama sonucudur, fetva değildir.*
 2. Each segment is searched three ways: by meaning (bge-m3 dense vectors), by rare words
    (bge-m3 sparse weights) and by spelling (character trigrams). The rankings are fused.
 3. A decision calibrated on a held-out dev set says **FOUND** (one clear match),
-   **CLOSEST** (possible matches; please compare) or **NOT_FOUND**.
-4. The reply shows the source text verbatim, every grading with its grader, a credited
-   published translation, links, and the safety lines.
+   **CLOSEST** (possible matches; please compare) or **NOT_FOUND**. When other
+   collections have a near-identical wording of the match, a FOUND reply lists them as
+   "similar wording also in", each with its own number and gradings.
+4. The reply (one message) shows the source text verbatim, every grading with its
+   grader, a credited published translation, links, and the safety lines. For a
+   screenshot it also shows the text that was read; when the image is hard to read, it
+   asks for the text instead of guessing.
 
 More: [architecture](docs/ARCHITECTURE.md) · [data sources](docs/DATA_SOURCES.md) ·
 [evaluation reports](eval/reports/) · [privacy](PRIVACY.md) ·
