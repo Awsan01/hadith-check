@@ -4,7 +4,9 @@ How to run Hadith Check in production. The stack is described in
 [`ARCHITECTURE.md`](ARCHITECTURE.md#deployment-deploycomposeyaml).
 
 All commands below run on the server as the deploy user, in `/opt/hadith-check`,
-unless stated otherwise. Shorthand used throughout:
+unless stated otherwise. You log in with your own SSH key as the server's default
+administrator (`ubuntu` on Oracle's Ubuntu images) and switch with `sudo -iu deploy`.
+Shorthand used throughout:
 
 ```bash
 alias dc='docker compose -f compose.yaml'
@@ -15,7 +17,7 @@ alias dc='docker compose -f compose.yaml'
 | secret | where | how |
 |---|---|---|
 | Bot token, database passwords, `API_TOKEN`, `LOG_HASH_SALT`, `WEBHOOK_SECRET` | server only: `/opt/hadith-check/.env` (mode 600) | edit on the server |
-| SSH access for the deploy workflow | GitHub repository secrets | `gh secret set DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
+| SSH access for the deploy workflow: a key used **only** for deploys | private key: GitHub repository secret only; public key: the deploy user's `authorized_keys` | `gh secret set DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
 | Turn the deploy workflow on | GitHub repository variable | `gh variable set DEPLOY_ENABLED --body true` (after the secrets above) |
 
 Secrets are never committed. Generate random values with `openssl rand -hex 32`.
@@ -33,15 +35,30 @@ Oracle networking: in the instance's VCN security list, allow ingress TCP 22 onl
 
 ## First deployment
 
-1. **Prepare the server** (as root, once):
+0. **Create the deploy key** (on your computer, once). It is used only by the *Deploy*
+   workflow, never to log in yourself:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "hadith-check-deploy" -f ~/.ssh/hadith_check_deploy
+   ```
+
+   The private key (`~/.ssh/hadith_check_deploy`) goes into one place only, the GitHub
+   secret in step 3. Copy the public key to the server:
+   `scp ~/.ssh/hadith_check_deploy.pub ubuntu@<server>:`
+
+1. **Prepare the server** (logged in with your own key as `ubuntu`, once):
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/Awsan01/hadith-check/main/deploy/bootstrap.sh
    less bootstrap.sh   # read it first
-   sudo bash bootstrap.sh --deploy-user deploy --ssh-key "ssh-ed25519 AAAA... you@laptop"
+   sudo bash bootstrap.sh --deploy-user deploy \
+     --ssh-key "restrict $(cat ~/hadith_check_deploy.pub)"
+   rm ~/hadith_check_deploy.pub
    ```
 
-   Add `--webhook` only if you will use webhook mode (opens ports 80 and 443).
+   `restrict` stops the deploy key from forwarding ports or opening a terminal; the
+   workflow only copies files and runs commands. Add `--webhook` only if you will use
+   webhook mode (opens ports 80 and 443). Work as the deploy user with `sudo -iu deploy`.
 
 2. **Create the environment file** (as the deploy user):
 
@@ -52,9 +69,25 @@ Oracle networking: in the instance's VCN security list, allow ingress TCP 22 onl
    nano .env   # fill in every replace-me; the bot token comes from @BotFather
    ```
 
-3. **Copy the deployment files.** Either run the *Deploy* workflow once (Actions, then
-   Deploy, then Run workflow), which also starts the stack, or copy them by hand from a
-   checkout: `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/postgres/`, `deploy/backup.sh`.
+3. **Connect GitHub to the server** (on your computer, in a checkout of the repo). The
+   host key is pinned: compare the fingerprint `ssh-keyscan` prints with the one the
+   server shows for `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+
+   ```bash
+   ssh-keyscan -t ed25519 <server> > known_hosts.tmp && ssh-keygen -lf known_hosts.tmp
+   gh secret set DEPLOY_KNOWN_HOSTS < known_hosts.tmp && rm known_hosts.tmp
+   gh secret set DEPLOY_SSH_KEY < ~/.ssh/hadith_check_deploy
+   gh secret set DEPLOY_HOST --body "<server>"
+   gh secret set DEPLOY_USER --body deploy
+   gh variable set DEPLOY_ENABLED --body true
+   ```
+
+   Also restrict the `production` environment: Settings, Environments, production,
+   Deployment branches and tags, "Selected branches and tags": `main` and `v*` (tags).
+   Then run the *Deploy* workflow once from `main` (Actions, Deploy, Run workflow, tag
+   = the release, e.g. `0.1.0-rc.1`): it copies `deploy/compose.yaml`, `deploy/Caddyfile`,
+   `deploy/postgres/` and `deploy/backup.sh` and starts the stack. The first run's smoke
+   test fails until steps 4 to 7 are done; that is expected.
 
 4. **Start the database and run the migrations:**
 
@@ -98,10 +131,10 @@ Oracle networking: in the instance's VCN security list, allow ingress TCP 22 onl
    dc up -d
    dc ps                                            # all healthy
    dc exec -T api python -m hadith_check.smoke      # ends with SMOKE OK
-   dc run --rm cli python -m hadith_check.bot.profile   # commands and descriptions
+   dc run --rm cli python -m hadith_check.bot.profile   # commands, description, about (AR/TR/EN)
    ```
 
-9. **Try it in Telegram:** open https://t.me/hadithcheck and send a hadith, a screenshot,
+9. **Try it in Telegram:** open https://t.me/CheckHadithBot and send a hadith, a screenshot,
    and an everyday message. Check `/sources` and `/privacy`.
 
 10. **Set up the uptime monitor** (below) and confirm the first nightly backup the next day.
@@ -161,13 +194,15 @@ Other secrets: change `API_TOKEN`, then `dc up -d api bot`. Change `LOG_HASH_SAL
 
 ## Rebuild the index
 
-Needed when the corpus changes (for example a new HadeethEnc version, which the weekly
-*Data source updates* workflow reports) or when the model revision changes.
+Needed when the corpus changes (for example a new HadeethEnc version: the daily
+*Data source updates* workflow then opens an issue labelled `data-update`) or when the
+model revision changes.
 
 1. Update the pinned manifest in a commit (`scripts/pin_hadeethenc.py` or
    `scripts/pin_hadith_api.py <commit>`), push, and wait for CI.
-2. Run `notebooks/build_index_kaggle.ipynb` on Kaggle with `REF` set to that commit.
-3. Attach the tarball to a GitHub Release and note its SHA-256 there.
+2. Tag a release on that commit, then run the *Build index* workflow with that tag (or
+   `notebooks/build_index_kaggle.ipynb` on Kaggle with `REF` set to the commit).
+3. The tarball and its SHA-256 (`SHA256SUMS`) are attached to the release.
 4. On the server: `dc run --rm cli python -m hadith_check.ingest.cli all`, then index
    `fetch` and `import` as in *First deployment* step 7, then `dc restart worker`.
 

@@ -88,13 +88,14 @@ How we comply:
 1. Texts, grades and takhrij lines are stored and shown verbatim. Normalized search fields
    are internal and never shown.
 2. Every reply that shows HadeethEnc content credits "HadeethEnc.com" with a link to the
-   hadith's page; `/sources` credits it too.
+   hadith's full entry; `/sources` credits it too.
 3. and 4. Every text and grade row stores the version read from the file's own header
    (e.g. `v1.71.0`), and replies show it next to the credit.
 5. Translation issues reported to us are forwarded to HadeethEnc (see `CONTRIBUTING.md`, M6).
-6. `make check-updates` asks HadeethEnc's version checker. A weekly workflow
-   (`.github/workflows/data-updates.yml`) fails when a newer version exists. Then re-run
-   `scripts/pin_hadeethenc.py` and `make ingest`.
+6. `make check-updates` asks HadeethEnc's version checker. A daily workflow
+   (`.github/workflows/data-updates.yml`) opens an issue labelled `data-update` when a
+   newer version exists (and fails when the check itself cannot run). Then re-run
+   `scripts/pin_hadeethenc.py` and follow `docs/RUNBOOK.md`, "Rebuild the index".
 7. The bot shows no advertisements at all.
 
 Only the fields we use are stored: `hadith_text`, `grade`, `takhrij`, `link` (with
@@ -105,11 +106,14 @@ is named, so the grader is recorded as "HadeethEnc.com" (see `RELIGIOUS_REVIEW.m
 Some grade texts name a scholar inside them (e.g. "قال النووي: حديث حسن"); they are kept
 verbatim.
 
-Open point for the owner: the brief asks to trim long texts with "…" and link to the full
-text. For HadeethEnc, term 1 forbids deletion. **Until you decide, HadeethEnc texts are
-always shown in full**. Telegram allows 4,096 characters per message; 50 HadeethEnc
-texts are longer than 3,500 characters (the longest is 18,208), so those are sent as
-several consecutive messages, never cut.
+Display (decided by the owner, 2026-12-21): every check is answered in **one** Telegram
+message (4,096 characters at most). A HadeethEnc text is never shortened (term 1): it is
+shown whole when it fits, otherwise the reply shows, instead of the text, a line saying
+it is too long to show here, with the credit, the version and a link to the full entry.
+For Turkish and English users, hadith-api's own translation is shown when it exists;
+HadeethEnc's translation is shown, unchanged and credited, when it is the only one.
+50 HadeethEnc texts are longer than 3,500 characters (the longest is 18,208). Before
+launch the owner asks HadeethEnc to confirm this display.
 
 Linking: 1,329 HadeethEnc entries have exactly the same normalized Arabic matn as a
 hadith-api entry and share its `cluster_id`. Near-duplicates are left to retrieval (M2).

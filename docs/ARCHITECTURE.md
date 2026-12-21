@@ -58,16 +58,39 @@ candidate keeps its best dense, sparse and lexical score for the decision.
 
 ## Decision (`core/decision.py`)
 
-- **FOUND**: the top candidate has lexical similarity ≥ `found_lexical`, or dense
-  similarity ≥ `found_dense` with a margin ≥ `found_margin` over the next candidate.
-- **CLOSEST**: no clear match, but candidates above `closest_dense` / `closest_lexical`;
-  up to three are shown and the user is asked to compare.
+A logistic model (a linear formula over retrieval scores, margins and agreement; no
+language model) estimates the probability that the top candidate is the right hadith.
+
+- **Near-identical wording** (policy Q9, `core/wording.py`): candidates among the top 10
+  whose Arabic matn is near-identical to the top one's (words in common, in the same
+  order, counted against both texts, lower of both directions; cut-off `similar_min`)
+  are grouped with it and do not count as competition.
+- **FOUND**: probability ≥ `found_prob`. The reply shows the group's best-matching
+  wording and lists the others as "similar wording also in", never as "the same
+  hadith".
+- **CLOSEST**: probability ≥ `closest_prob`; up to three *different* hadiths are shown
+  and the user is asked to compare.
 - **NOT_FOUND**: otherwise. The reply says the text was not found *in the collections we
   search*, which never means "fabricated".
 
-Thresholds are calibrated on the dev set (`evaluation/calibrate.py`) for FOUND precision
-≥ 0.97, above the 0.95 release gate, and stored in
-`src/hadith_check/search/thresholds.json`. The test set is never used for calibration.
+Everything is calibrated on the dev set only (`evaluation/calibrate.py`,
+`evaluation/run.py`) and stored in `src/hadith_check/search/thresholds.json`: the model
+weights; `found_prob` for FOUND precision ≥ 0.97 (above the 0.95 gate) **and** FOUND on
+at most 0.5% of not-in-corpus texts (half the 1% safety gate; dev negatives include
+leave-gold-out queries, i.e. dev queries searched without their source); `closest_prob`;
+and `similar_min`, the strictest cut-off that keeps nearly all of the best feasible
+coverage. The test set is never used for calibration.
+
+## Replies (`bot/format.py`)
+
+Every check is answered in **one** Telegram message. hadith-api texts may be shortened
+with "…" and a link to the full text; HadeethEnc texts are shown whole or replaced by a
+link to the entry, never cut (its terms forbid deletion), always credited with their
+version. For Turkish and English users, hadith-api's translation is preferred; HadeethEnc's
+translation is shown when it is the only one. Screenshots: the reply shows the text that
+was read; when Tesseract's confidence is below the cut-off for that script (chosen on a
+separate OCR dev set), the text is not searched and the user is asked to send it as
+text.
 
 ## Index build
 

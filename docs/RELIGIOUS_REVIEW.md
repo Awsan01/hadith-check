@@ -14,4 +14,27 @@ When a question is decided, record who decided, when, and the reasoning or refer
 | Q6 | When graders disagree (e.g. Al-Albani: Sahih; Zubair Ali Zai: Daif), is the display order significant? | Show every grading, in the order the source lists them, each with its grader. No summary verdict. | Open |
 | Q7 | HadeethEnc publishes one grade per hadith (e.g. صحيح / "[Authentic hadith]") without naming an individual grader. Is it acceptable to show it as "Grading: HadeethEnc.com"? | Show the grade verbatim, attributed to "HadeethEnc.com" as the grading publisher, in the user's language when HadeethEnc publishes it, otherwise in Arabic. Shown separately from any hadith-api graders, never combined. | Open |
 | Q8 | HadeethEnc's attribution line (takhrij, e.g. "متفق عليه", "رواه أبو داود والترمذي") is shown as the source's own statement. Should it appear next to, or instead of, the matched collection and number? | Show both: the matched collection and number, and HadeethEnc's takhrij verbatim, labelled as HadeethEnc's attribution. | Open |
-| Q9 | When the same hadith appears in several collections with slightly different wording (e.g. Bukhari 1 and Abu Dawud 2201), may the bot answer FOUND and list each collection under "similar wording also in", instead of CLOSEST? | Answer CLOSEST and show the possible matches for the user to compare; never call different wordings "the same text". FOUND is reserved for one clear match. | Open |
+| Q9 | When the same hadith appears in several collections with slightly different wording (e.g. Bukhari 1 and Abu Dawud 2201), may the bot answer FOUND and list each collection under "similar wording also in", instead of CLOSEST? | Yes, with a strict rule (see "Decisions" below). | **Decided** (owner, 2026-12-21) |
+
+An Arabic one-page summary of Q1–Q8 for scholars is in
+[`RELIGIOUS_REVIEW_AR.md`](RELIGIOUS_REVIEW_AR.md).
+
+## Decisions
+
+### Q9 — near-identical wording (decided by the project owner, 2026-12-21)
+
+Decision: yes, with a strict rule.
+
+- Only results whose Arabic matn is **near-identical** to the top match are grouped
+  with it. "Near-identical" is a word-level measure (`core/wording.py`: words in common,
+  in the same order, counted against both texts, so a fragment of a longer text does not
+  qualify). Its cut-off was set on the calibration (dev) set, never on the test set; the
+  value and the data are in `src/hadith_check/search/thresholds.json` and
+  `eval/reports/`.
+- The reply is FOUND, shows the **best-matching wording** (the one closest to the user's
+  text), and lists the others as **"Similar wording also in: …"**, each with its own
+  collection, number, link and gradings.
+- The bot never calls them "the same hadith".
+- When the top results are different hadiths (not near-identical), the reply stays
+  CLOSEST.
+- Every collection keeps its own gradings; nothing is merged (as in Q4 and Q6).
