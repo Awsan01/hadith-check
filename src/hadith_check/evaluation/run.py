@@ -542,27 +542,43 @@ precision over every FOUND segment.
 """
 
 
-def cmd_generate_ocr() -> None:
+def _ocr_set(split: str) -> tuple[str, str, str]:
+    """(dataset file, item id prefix, image folder) of the OCR test or dev set."""
+    if split == "dev":
+        return "ocr_dev.jsonl", "ocrdev", "data/eval/ocr-dev"
+    return "ocr_test.jsonl", "ocr", "data/eval/ocr"
+
+
+def cmd_generate_ocr(split: str = "test") -> None:
     from hadith_check.evaluation.ocr_eval import build_ocr_items
 
-    items = build_ocr_items(_load_split("test"))
-    n = write_jsonl(DATASETS / "ocr_test.jsonl", items)
-    print(f"wrote {n} items to ocr_test.jsonl")
+    name, prefix, folder = _ocr_set(split)
+    items = build_ocr_items(_load_split(split), prefix=prefix, folder=folder)
+    n = write_jsonl(DATASETS / name, items)
+    print(f"wrote {n} items to {name}")
 
 
-def cmd_eval_ocr(engine: Engine, model: str, threads: int, split_merged: bool = False) -> None:
+def cmd_eval_ocr(
+    engine: Engine, model: str, threads: int, split_merged: bool = False, split: str = "test"
+) -> None:
     import torch
 
     from hadith_check.core.decision import decide
     from hadith_check.embed.bge_m3 import BgeM3Encoder
-    from hadith_check.evaluation.ocr_eval import cer, ensure_images
-    from hadith_check.ocr.engine import TesseractEngine
+    from hadith_check.evaluation.ocr_eval import (
+        BAD_CER,
+        MAX_GOOD_FLAGGED,
+        cer,
+        choose_low_confidence,
+        ensure_images,
+    )
+    from hadith_check.ocr.engine import LOW_CONFIDENCE, TesseractEngine
     from hadith_check.ocr.image import decode_image
     from hadith_check.search.pipeline import default_thresholds
 
     torch.set_num_threads(threads)
     th = default_thresholds()
-    items = read_jsonl(DATASETS / "ocr_test.jsonl")
+    items = read_jsonl(DATASETS / _ocr_set(split)[0])
     made = ensure_images(items, ROOT)
     print(f"rendered {made} missing images")
     retriever = HybridRetriever(engine, BgeM3Encoder(threads=threads), model)
@@ -607,6 +623,7 @@ def cmd_eval_ocr(engine: Engine, model: str, threads: int, split_merged: bool = 
                 "id": it.id,
                 "lang": it.lang,
                 "cer": cer(it.input_text or "", res.text),
+                "confidence": res.confidence,
                 "ocr_ms": ocr_ms,
                 "langs": res.langs,
                 "font": spec.split(";")[0].split("=")[1],
@@ -635,6 +652,39 @@ def cmd_eval_ocr(engine: Engine, model: str, threads: int, split_merged: bool = 
 
     overall = summarize(outs)
     groups = summarize_groups(outs)
+    # Low-confidence policy: readings below the cut-off are shown back and not searched.
+    by_langs: dict[str, list[tuple[float, float]]] = {}
+    for r in rows:
+        by_langs.setdefault(str(r["langs"]), []).append(
+            (float(r["confidence"]), float(r["cer"]))  # type: ignore[arg-type]
+        )
+    chosen = {k: choose_low_confidence(v) for k, v in sorted(by_langs.items())}
+    flagged = [
+        0 <= float(r["confidence"]) < LOW_CONFIDENCE.get(str(r["langs"]), 0.0)  # type: ignore[arg-type]
+        for r in rows
+    ]
+    good = [float(r["cer"]) <= BAD_CER for r in rows]  # type: ignore[arg-type]
+    kept = [o for o, f in zip(outs, flagged, strict=True) if not f]
+    policy = {
+        "installed_cutoff": LOW_CONFIDENCE,
+        "chosen_on_this_set": chosen,
+        "bad_cer": BAD_CER,
+        "max_good_flagged": MAX_GOOD_FLAGGED,
+        "flagged": sum(flagged),
+        "flagged_bad": sum(f and not g for f, g in zip(flagged, good, strict=True)),
+        "flagged_good": sum(f and g for f, g in zip(flagged, good, strict=True)),
+        "bad": sum(not g for g in good),
+        "good": sum(good),
+        "flagged_found_correct": sum(
+            1
+            for o, f in zip(outs, flagged, strict=True)
+            if f
+            and any(
+                s.status == "FOUND" and s.decided_clusters[0] in o.gold_clusters for s in o.segments
+            )
+        ),
+        "searched": summarize(kept) if kept else None,
+    }
     gate = {
         "value": overall["latency_p95_ms"],
         "threshold": 8000.0,
@@ -652,14 +702,57 @@ def cmd_eval_ocr(engine: Engine, model: str, threads: int, split_merged: bool = 
         "thresholds": th.to_dict(),
         "gate_latency_p95_image_ms": gate,
         "cer": cer_groups,
+        "low_confidence_policy": policy,
+        "split": split,
         "test": {"overall": overall, **groups},
         "per_item": rows,
     }
-    stem = now.strftime("%Y-%m-%d") + "-ocr"
+    stem = now.strftime("%Y-%m-%d") + ("-ocr" if split == "test" else "-ocr-dev")
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (REPORTS / f"{stem}.md").write_text(render_ocr_markdown(report))
-    print(json.dumps({"gate": gate, "cer": cer_groups["all"]}, indent=2))
+    print(json.dumps({"gate": gate, "cer": cer_groups["all"], "policy": chosen}, indent=2))
+
+
+def _render_ocr_policy(r: dict) -> str:  # type: ignore[type-arg]
+    p = r.get("low_confidence_policy")
+    if not p:
+        return ""
+    installed = ", ".join(f"{k}: {v}" for k, v in p["installed_cutoff"].items())
+    chosen_rows = "\n".join(
+        f"| cut-off this set would give, {k} | {c['cutoff']} (rejects {c['bad_flagged']:.0%} "
+        f"of bad, {c['good_flagged']:.0%} of good readings) |"
+        for k, c in p["chosen_on_this_set"].items()
+    )
+    searched = p.get("searched")
+    searched_md = (
+        "\n\nImages that were searched (confidence at or above the cut-off):\n\n"
+        + _table({"searched": searched}, "set")
+        if searched
+        else ""
+    )
+    use = (
+        "This is the OCR dev set: the cut-off chosen here is the one installed."
+        if r.get("split") == "dev"
+        else "The installed cut-off was chosen on the OCR dev set; this set only reports it."
+    )
+    return f"""## Low-confidence readings
+
+A reading whose mean word confidence is below the cut-off is shown back to the user, who
+is asked to send the text instead; it is not searched. A bad reading has a character
+error rate above {p["bad_cer"]}. Per OCR model set, the cut-off is the highest one that
+rejects at most {p["max_good_flagged"]:.0%} of the good readings, and never above the most
+confident bad reading. {use}
+
+| | value |
+|---|---|
+| installed cut-offs (`ocr/engine.py`) | {installed} |
+{chosen_rows}
+| images rejected at the installed cut-off | {p["flagged"]} of {p["good"] + p["bad"]} |
+| of which bad readings | {p["flagged_bad"]} of {p["bad"]} |
+| of which good readings | {p["flagged_good"]} of {p["good"]} |
+| rejected images that would have been a correct FOUND | {p["flagged_found_correct"]} |{searched_md}
+"""
 
 
 def _tesseract_version() -> str:
@@ -694,6 +787,7 @@ Tesseract runs single-threaded.
 |---|---|---|---|---|---|
 {cer_rows}
 
+{_render_ocr_policy(r)}
 ## Retrieval and decision on OCR output
 
 {_table({"all": r["test"]["overall"]}, "set")}
@@ -733,6 +827,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tag", default="", help="suffix for the report file name")
     p.add_argument("--variants", action="store_true", help="variant-aware decision (experiment)")
     p.add_argument("--no-install", action="store_true", help="do not write the package thresholds")
+    p.add_argument(
+        "--ocr-split", choices=["test", "dev"], default="test", help="OCR set for *-ocr commands"
+    )
     args = p.parse_args(argv)
     settings = get_settings()
     engine = create_engine(settings.sqlalchemy_url())
@@ -741,9 +838,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         cmd_generate(engine)
     elif args.command == "generate-ocr":
-        cmd_generate_ocr()
+        cmd_generate_ocr(args.ocr_split)
     elif args.command == "eval-ocr":
-        cmd_eval_ocr(engine, MODEL_TAG, args.threads, args.split)
+        cmd_eval_ocr(engine, MODEL_TAG, args.threads, args.split, args.ocr_split)
     else:
         cmd_eval(
             engine,

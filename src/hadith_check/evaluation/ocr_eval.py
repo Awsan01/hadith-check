@@ -1,8 +1,10 @@
 """OCR evaluation on rendered images.
 
-Items come from the text test set (and its negatives). Each is rendered with a seeded,
-recorded spec (font, size, width, dark mode, rotation, noise, JPEG quality), read with
-the production OCR engine and checked with the production pipeline and thresholds.
+Items come from the text test set (and its negatives); a separate OCR dev set, rendered
+the same way from the text dev set, is used only to choose the low-confidence cut-off.
+Each is rendered with a seeded, recorded spec (font, size, width, dark mode, rotation,
+noise, JPEG quality), read with the production OCR engine and checked with the
+production pipeline and thresholds.
 Images are regenerated from the dataset file, so only the JSONL is committed.
 
 Reported: character error rate (CER) of the OCR on normalized text, and the same
@@ -19,7 +21,17 @@ from hadith_check.core.normalize import normalize
 from hadith_check.evaluation.datasets import EvalItem, MatchType
 from hadith_check.evaluation.render import parse_notes, random_spec, render, spec_notes
 
-__all__ = ["OcrSample", "build_ocr_items", "cer", "ensure_images"]
+__all__ = [
+    "BAD_CER",
+    "OcrSample",
+    "build_ocr_items",
+    "cer",
+    "choose_low_confidence",
+    "ensure_images",
+]
+
+BAD_CER = 0.25  # a reading with a higher character error rate is a bad reading
+MAX_GOOD_FLAGGED = 0.10  # share of good readings the low-confidence cut-off may reject
 
 OCR_COUNTS = {
     ("ar", "positive"): 120,
@@ -55,8 +67,33 @@ def _cut(text: str, limit: int = MAX_RENDER_CHARS) -> str:
     return text[: text.rfind(" ", 0, limit)]
 
 
-def build_ocr_items(test_items: list[EvalItem], seed: int = 20261220) -> list[EvalItem]:
-    """Pick OCR items from the text test set; each records its render spec in ``notes``."""
+def choose_low_confidence(rows: list[tuple[float, float]]) -> dict[str, float]:
+    """Low-confidence cut-off from (confidence, CER) pairs of one OCR model set on the
+    OCR dev set: the highest cut-off that rejects at most ``MAX_GOOD_FLAGGED`` of the
+    good readings (CER <= ``BAD_CER``), and never above the most confident bad reading
+    (no point rejecting good readings when there is nothing left to catch)."""
+    good = sorted(c for c, e in rows if e <= BAD_CER)
+    bad = [c for c, e in rows if e > BAD_CER and c >= 0]
+    if not good or not bad:
+        return {"cutoff": 0.0, "bad_flagged": 0.0, "good_flagged": 0.0}
+    k = int(MAX_GOOD_FLAGGED * len(good))  # this many good readings may fall below
+    cutoff = min(good[k] if k < len(good) else good[-1], round(max(bad) + 0.1, 1))
+    return {
+        "cutoff": round(float(cutoff), 1),
+        "bad_flagged": sum(c < cutoff for c in bad) / len(bad) if bad else 0.0,
+        "good_flagged": sum(c < cutoff for c in good) / len(good),
+        "good": float(len(good)),
+        "bad": float(len(bad)),
+    }
+
+
+def build_ocr_items(
+    test_items: list[EvalItem],
+    seed: int = 20261220,
+    prefix: str = "ocr",
+    folder: str = "data/eval/ocr",
+) -> list[EvalItem]:
+    """Pick OCR items from a text set; each records its render spec in ``notes``."""
     rng = random.Random(seed)
     pools: dict[tuple[str, str], list[EvalItem]] = {}
     for it in test_items:
@@ -70,7 +107,7 @@ def build_ocr_items(test_items: list[EvalItem], seed: int = 20261220) -> list[Ev
         rng.shuffle(pool)
         for src in pool[:n]:
             spec = random_spec(rng, lang)
-            item_id = f"ocr-{len(out):04d}"
+            item_id = f"{prefix}-{len(out):04d}"
             out.append(
                 EvalItem(
                     id=item_id,
@@ -82,7 +119,7 @@ def build_ocr_items(test_items: list[EvalItem], seed: int = 20261220) -> list[Ev
                     else MatchType.OCR,
                     gold_hadith_ids=list(src.gold_hadith_ids),
                     input_text=_cut(src.input_text or ""),
-                    image_path=f"data/eval/ocr/{item_id}.jpg",
+                    image_path=f"{folder}/{item_id}.jpg",
                     notes=f"from {src.id} ({src.match_type.value}); {spec_notes(spec)}",
                 )
             )

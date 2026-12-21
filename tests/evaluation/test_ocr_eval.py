@@ -45,3 +45,19 @@ def test_committed_ocr_set_renders_deterministically(tmp_path: Path) -> None:
     (tmp_path / (sample[0].image_path or "")).unlink()
     ensure_images(sample, tmp_path)
     assert (tmp_path / (sample[0].image_path or "")).read_bytes() == first
+
+
+def test_low_confidence_cut_off_rejects_few_good_readings() -> None:
+    from hadith_check.evaluation.ocr_eval import BAD_CER, choose_low_confidence
+
+    good = [(float(c), 0.05) for c in range(60, 100)]  # 40 good readings, conf 60..99
+    bad = [(float(c), 0.6) for c in range(20, 65)]  # 45 bad readings, conf 20..64
+    out = choose_low_confidence(good + bad)
+    assert out["cutoff"] == 64.0  # rejects 4 of 40 good readings (10%)
+    assert out["good_flagged"] == pytest.approx(0.1)
+    assert out["bad_flagged"] == pytest.approx(44 / 45)
+    assert choose_low_confidence([(50.0, BAD_CER + 0.1)])["cutoff"] == 0.0  # no good readings
+    assert choose_low_confidence(good)["cutoff"] == 0.0  # nothing bad to catch
+    capped = choose_low_confidence([*good, (30.0, 0.9)])
+    assert capped["cutoff"] == 30.1  # never above the most confident bad reading
+    assert capped["good_flagged"] == 0.0
