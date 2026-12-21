@@ -1,10 +1,12 @@
 name: Data source updates
 
-# HadeethEnc's terms ask republishers to use its latest version. This job fails when a
-# newer version is published, so the failure shows up in the Actions tab.
+# HadeethEnc's terms ask republishers to use its latest version. Every day this checks
+# the pinned versions (scripts/check_hadeethenc_updates.py). A newer version opens an
+# issue labelled "data-update" (or refreshes the open one, without a new notification);
+# a check that could not be completed fails the run.
 on:
   schedule:
-    - cron: "17 4 * * 1"  # Mondays 04:17 UTC
+    - cron: "41 5 * * *"  # daily, 05:41 UTC
   workflow_dispatch:
 
 permissions:
@@ -15,8 +17,45 @@ jobs:
     name: HadeethEnc version check
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
-      - run: make check-updates
+      - name: Check the pinned versions
+        id: check
+        run: |
+          set +e
+          uv run python scripts/check_hadeethenc_updates.py > report.md
+          code=$?
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -le 1 ]
+      - name: Open or refresh the update issue
+        if: steps.check.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "HadeethEnc has published a newer version of a translation we use. Its terms"
+            echo "ask republishers to use the latest version."
+            echo
+            cat report.md
+            echo
+            echo "To update: run \`uv run python scripts/pin_hadeethenc.py\`, commit the new"
+            echo "manifest, then follow docs/RUNBOOK.md (\"Rebuild the index\")."
+            echo
+            echo "Checked by the *Data source updates* workflow on $(date -u +%F)."
+          } > body.md
+          gh label create data-update --color FBCA04 \
+            --description "A data source published a new version" --force
+          number=$(gh issue list --state open --label data-update --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "HadeethEnc: a newer version is available" \
+              --label data-update --body-file body.md
+          fi
