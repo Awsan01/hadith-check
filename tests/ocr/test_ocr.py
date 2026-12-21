@@ -121,5 +121,8 @@ def test_low_confidence_is_per_model_set() -> None:
     cut = LOW_CONFIDENCE["ara"]
     assert is_low_confidence(OcrResult("نص", cut - 1, "tesseract", "ara"))
     assert not is_low_confidence(OcrResult("نص", cut + 1, "tesseract", "ara"))
-    assert not is_low_confidence(OcrResult("text", 5.0, "tesseract", "tur+eng"))  # no cut-off
+    latin = LOW_CONFIDENCE["tur+eng"]
+    assert is_low_confidence(OcrResult("text", latin - 1, "tesseract", "tur+eng"))
+    assert not is_low_confidence(OcrResult("text", latin + 1, "tesseract", "tur+eng"))
+    assert not is_low_confidence(OcrResult("text", 5.0, "tesseract", "unknown"))  # no cut-off
     assert not is_low_confidence(OcrResult("", -1.0, "tesseract", "ara"))  # unknown: no text
