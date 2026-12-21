@@ -104,11 +104,12 @@ def test_api_end_to_end(service: CheckService) -> None:
 class FakeOcr:
     name = "fake"
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, confidence: float = 90.0) -> None:
         self.text = text
+        self.confidence = confidence
 
     def recognize(self, image: object) -> OcrResult:
-        return OcrResult(self.text, 90.0, "fake", "ara")
+        return OcrResult(self.text, self.confidence, "fake", "ara")
 
 
 def _png() -> bytes:
@@ -130,3 +131,26 @@ def test_check_image_uses_ocr_text(indexed_engine: Engine) -> None:
     empty = CheckService(indexed_engine, r, TH, MODEL, ocr=FakeOcr("  ")).check_image(_png(), "en")
     assert empty.segments == []
     assert empty.ocr is not None
+
+
+def test_low_confidence_ocr_is_shown_not_searched(
+    indexed_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hadith_check.ocr.engine as engine_mod
+
+    monkeypatch.setattr(engine_mod, "LOW_CONFIDENCE", {"ara": 60.0})
+    r = HybridRetriever(indexed_engine, FakeEncoder(), MODEL)
+    text = "إنما الأعمال بالنيات وإنما لكل امرئ ما نوى"
+    low = CheckService(indexed_engine, r, TH, MODEL, ocr=FakeOcr(text, 41.0)).check_image(
+        _png(), "en"
+    )
+    assert low.segments == []  # not searched
+    assert low.ocr is not None
+    assert low.ocr.low_confidence
+    assert low.ocr.text == text  # shown back to the user
+    ok = CheckService(indexed_engine, r, TH, MODEL, ocr=FakeOcr(text, 75.0)).check_image(
+        _png(), "en"
+    )
+    assert ok.ocr is not None
+    assert not ok.ocr.low_confidence
+    assert ok.segments[0].status == "FOUND"

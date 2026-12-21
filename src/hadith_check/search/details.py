@@ -1,4 +1,16 @@
-"""Load the display details of hadiths: verbatim texts, grades, translations, links."""
+"""Load the display details of hadiths: verbatim texts, grades, translations, links.
+
+Which hadith of a cluster (the same normalized text in several collections) is shown
+first, and with which translation:
+
+1. a hadith-api hadith, preferring one with a published translation in the user's
+   language (hadith-api's Turkish and English editions), then the hadith that matched,
+   then the canonical collection order;
+2. when no hadith-api hadith of the cluster has that translation but HadeethEnc
+   publishes one, HadeethEnc's text is shown unchanged as the translation, credited to
+   HadeethEnc.com with its version and a link to the full entry;
+3. a cluster found only in HadeethEnc shows HadeethEnc's own texts, unchanged.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +21,13 @@ from sqlalchemy import Connection, text
 
 from hadith_check.schemas import Credit, GradeOut, HadithOut, LangCode, TextOut
 
-__all__ = ["COLLECTION_ORDER", "MAX_HADITHS_PER_MATCH", "hadith_link", "load_hadiths"]
+__all__ = [
+    "COLLECTION_ORDER",
+    "MAX_HADITHS_PER_MATCH",
+    "hadith_link",
+    "load_hadiths",
+    "order_for_display",
+]
 
 MAX_HADITHS_PER_MATCH = 4
 COLLECTION_ORDER = [
@@ -157,16 +175,35 @@ def load_hadiths(
     clusters: dict[int, list[tuple[int, HadithOut]]] = defaultdict(list)
     for hid, (cid, h) in by_id.items():
         clusters[cid].append((hid, h))
-    ordered: dict[int, list[HadithOut]] = {}
-    for cid, members in clusters.items():
-        first = {hid: i for i, hid in enumerate(prefer.get(cid, []))}
-
-        def rank(m: tuple[int, HadithOut], first: dict[int, int] = first) -> tuple[int, int, float]:
-            hid, h = m
-            coll = COLLECTION_ORDER.index(h.collection) if h.collection in COLLECTION_ORDER else 99
-            num = float(h.number) if h.number.replace(".", "", 1).isdigit() else 0.0
-            return (first.get(hid, len(first)), coll, num)
-
-        ordered[cid] = [h for _, h in sorted(members, key=rank)][:MAX_HADITHS_PER_MATCH]
+    ordered = {
+        cid: order_for_display(members, lang, prefer.get(cid, []))
+        for cid, members in clusters.items()
+    }
     by_key = {h.key: h for _, h in by_id.values()}
     return ordered, by_key
+
+
+def order_for_display(
+    members: list[tuple[int, HadithOut]], lang: LangCode, matched: Sequence[int] = ()
+) -> list[HadithOut]:
+    """The hadiths of one cluster in display order (see the module docstring), at most
+    ``MAX_HADITHS_PER_MATCH``. ``members`` are (hadith id, details); ``matched`` lists
+    the hadith ids that matched the message, best first."""
+    first = {hid: i for i, hid in enumerate(matched)}
+
+    def rank(m: tuple[int, HadithOut]) -> tuple[bool, bool, int, int, float]:
+        hid, h = m
+        coll = COLLECTION_ORDER.index(h.collection) if h.collection in COLLECTION_ORDER else 99
+        num = float(h.number) if h.number.replace(".", "", 1).isdigit() else 0.0
+        no_translation = lang != "ar" and h.translation is None
+        return (h.source == "hadeethenc", no_translation, first.get(hid, len(first)), coll, num)
+
+    shown = [h for _, h in sorted(members, key=rank)]
+    lead = shown[0] if shown else None
+    if lead is not None and lang != "ar" and lead.source != "hadeethenc" and not lead.translation:
+        he = next((h for h in shown if h.source == "hadeethenc" and h.translation), None)
+        if he is not None:
+            # Only HadeethEnc translates this text: its translation, unchanged and
+            # credited (TextOut.credit, with its version), linked to the full entry.
+            shown[0] = lead.model_copy(update={"translation": he.translation})
+    return shown[:MAX_HADITHS_PER_MATCH]

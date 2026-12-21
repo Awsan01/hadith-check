@@ -7,7 +7,7 @@ import time
 from sqlalchemy import Engine, text
 
 from hadith_check.core.decision import Thresholds
-from hadith_check.ocr.engine import OcrEngine
+from hadith_check.ocr.engine import OcrEngine, is_low_confidence
 from hadith_check.ocr.image import decode_image
 from hadith_check.schemas import (
     MAX_TEXT_CHARS,
@@ -87,8 +87,11 @@ class CheckService:
             confidence=round(result.confidence, 1),
             engine=result.engine,
             langs=result.langs,
+            low_confidence=is_low_confidence(result),
         )
-        if not ocr.text.strip():
+        if not ocr.text.strip() or ocr.low_confidence:
+            # Nothing readable, or read too unreliably to search: the reply shows what
+            # was read and asks for the text instead of answering from a misreading.
             ms = round((time.perf_counter() - t0) * 1000, 1)
             return CheckResponse(segments=[], model=self.model, elapsed_ms=ms, ocr=ocr)
         resp = self.check(ocr.text, lang)

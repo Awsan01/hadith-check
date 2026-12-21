@@ -113,3 +113,13 @@ def test_short_latin_line_is_not_read_as_arabic() -> None:
     )
     assert "intentions" in res.text.lower()
     assert res.langs == "tur+eng"
+
+
+def test_low_confidence_is_per_model_set() -> None:
+    from hadith_check.ocr.engine import LOW_CONFIDENCE, OcrResult, is_low_confidence
+
+    cut = LOW_CONFIDENCE["ara"]
+    assert is_low_confidence(OcrResult("نص", cut - 1, "tesseract", "ara"))
+    assert not is_low_confidence(OcrResult("نص", cut + 1, "tesseract", "ara"))
+    assert not is_low_confidence(OcrResult("text", 5.0, "tesseract", "tur+eng"))  # no cut-off
+    assert not is_low_confidence(OcrResult("", -1.0, "tesseract", "ara"))  # unknown: no text

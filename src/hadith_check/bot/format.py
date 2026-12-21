@@ -1,13 +1,20 @@
-"""Reply formatting (Telegram HTML).
+"""Reply formatting (Telegram HTML). Every check gets exactly one reply message.
 
 Rules (see CLAUDE.md, religious safety):
 - hadith texts, gradings, takhrij lines and translations are shown verbatim;
-- hadith-api texts longer than ``TRIM_CHARS`` are shortened with "…" and a link to the
-  full text; HadeethEnc texts are never shortened (its terms forbid deletion), so long
-  ones continue in the next message;
+- hadith-api texts may be shortened with "…", a note and a link to the full text;
+- HadeethEnc texts are never shortened (its terms forbid deletion): each is shown whole
+  or, when it does not fit in the one message, replaced by a line that links to it,
+  always with HadeethEnc's credit and version;
 - every shown text carries its source credit; every grading its grader and source;
+- near-identical wordings (policy Q9) are listed as "similar wording also in", never
+  called "the same hadith";
 - every reply ends with "This is a search result, not a fatwa", and every NOT_FOUND
   reply also says that not being found does not mean fabricated.
+
+To keep everything in one message, the reply is rendered at decreasing levels of
+detail (shorter hadith-api excerpts, then links instead of texts, shorter lists) until
+it fits.
 """
 
 from __future__ import annotations
@@ -30,13 +37,31 @@ __all__ = [
 
 MAX_MESSAGE = 3900  # Telegram allows 4096; keep a margin for entities
 TRIM_CHARS = 1200
-CLOSEST_TRIM_CHARS = 400
 
 
 @dataclass(frozen=True, slots=True)
 class Reply:
-    text: str  # Telegram HTML
-    share: str | None = None  # callback data for the Share button (last message only)
+    text: str  # Telegram HTML, one message
+    shares: tuple[str, ...] = ()  # callback data of the Share buttons, one per segment
+
+
+@dataclass(frozen=True, slots=True)
+class _Detail:
+    found_chars: int  # hadith-api text limit in FOUND answers (0: link only)
+    closest_chars: int  # the same in CLOSEST answers
+    he_chars: int  # HadeethEnc texts longer than this are linked, not shown
+    list_grades: bool  # gradings on "also in" / "similar wording" lines
+    list_max: int  # lines per "also in" / "similar wording" list
+    ocr_chars: int  # preview of the text read from an image
+
+
+LEVELS = (
+    _Detail(TRIM_CHARS, 400, 3000, True, 6, 600),
+    _Detail(700, 250, 1600, True, 4, 400),
+    _Detail(400, 150, 900, False, 3, 300),
+    _Detail(200, 0, 500, False, 2, 200),
+    _Detail(0, 0, 0, False, 1, 120),
+)
 
 
 def tg_len(s: str) -> int:
@@ -66,22 +91,30 @@ def _credit(t: TextOut, i: I18n) -> str:
     return i.t("credit.hadith_api", edition=c.edition)
 
 
-def _text_block(t: TextOut, i: I18n, limit: int) -> list[str]:
-    """A verbatim text with its credit and link; shortened only for hadith-api."""
-    blocks: list[str] = []
-    body = t.text
-    trimmed = False
-    if t.credit.source != "hadeethenc":
-        body, trimmed = _trim(body, limit)
-    blocks.append(_e(body))  # plain block: may be split across messages if very long
+def _link_label(t: TextOut, i: I18n, trimmed: bool) -> str:
+    if t.credit.source == "hadeethenc":
+        return i.t("label.full_entry")
+    return i.t("label.full_text") if trimmed else i.t("label.link")
+
+
+def _text_block(t: TextOut, i: I18n, limit: int, he_limit: int) -> list[str]:
+    """A verbatim text with its credit and link. hadith-api texts may be shortened;
+    a HadeethEnc text is shown whole or not at all (then only linked)."""
+    he = t.credit.source == "hadeethenc"
+    shown = len(t.text) <= he_limit if he else limit > 0
+    if not shown:
+        tail = [_e(i.t("label.text_link_only"))]
+        if t.link:
+            tail.append(_a(t.link, _link_label(t, i, trimmed=True)))
+        tail.append(_e(_credit(t, i)))
+        return ["<i>" + " ".join(tail[:1]) + " " + " · ".join(tail[1:]) + "</i>"]
+    body, trimmed = (t.text, False) if he else _trim(t.text, limit)
     tail = [_e(_credit(t, i))]
     if t.link:
-        label = i.t("label.full_text") if trimmed else i.t("label.link")
-        tail.append(_a(t.link, label))
+        tail.append(_a(t.link, _link_label(t, i, trimmed)))
     if trimmed:
         tail.insert(0, _e(i.t("label.text_truncated")))
-    blocks.append("<i>" + " · ".join(tail) + "</i>")
-    return blocks
+    return [_e(body), "<i>" + " · ".join(tail) + "</i>"]
 
 
 def _grades(grades: list[GradeOut], i: I18n) -> str | None:
@@ -98,10 +131,10 @@ def _title(h: HadithOut, i: I18n) -> str:
     return f"<b>{_e(name)} · {_e(i.t('label.number', number=h.number))}</b>"
 
 
-def _hadith_blocks(h: HadithOut, i: I18n, limit: int) -> list[str]:
+def _hadith_blocks(h: HadithOut, i: I18n, limit: int, he_limit: int) -> list[str]:
     blocks = [_title(h, i)]
     if h.original:
-        blocks += _text_block(h.original, i, limit)
+        blocks += _text_block(h.original, i, limit, he_limit)
         if h.original.takhrij:
             blocks.append(f"{_e(i.t('label.takhrij'))} {_e(h.original.takhrij)}")
     g = _grades(h.grades, i)
@@ -115,22 +148,26 @@ def _hadith_blocks(h: HadithOut, i: I18n, limit: int) -> list[str]:
             else i.t("label.translator_unknown")
         )
         blocks.append(f"<b>{_e(i.t('label.translation'))}</b> <i>({_e(who)})</i>")
-        blocks += _text_block(tr, i, limit)
+        blocks += _text_block(tr, i, limit, he_limit)
     return blocks
 
 
-def _also_in(others: list[HadithOut], i: I18n) -> str | None:
-    if not others:
+def _hadith_list(label: str, items: list[HadithOut], i: I18n, d: _Detail) -> str | None:
+    """'Same text also in' / 'Similar wording also in': one line per collection, each
+    with its own number and (detail permitting) its own gradings, never merged."""
+    if not items:
         return None
-    lines = [f"<b>{_e(i.t('label.also_in'))}</b>"]
-    for h in others:
+    lines = [f"<b>{_e(i.t(label))}</b>"]
+    for h in items[: d.list_max]:
         number = i.t("label.number", number=h.number)
         name = f"{i.collection(h.collection, h.collection_name)} {number}"
         link = h.original.link if h.original else None
         line = "• " + (_a(link, name) if link else _e(name))
-        if h.grades:  # each collection keeps its own gradings, never merged
+        if d.list_grades and h.grades:
             line += " — " + _e("; ".join(f"{g.grader}: {g.grade}" for g in h.grades))
         lines.append(line)
+    if len(items) > d.list_max:
+        lines.append(_e(i.t("label.and_more", n=len(items) - d.list_max)))
     return "\n".join(lines)
 
 
@@ -144,88 +181,88 @@ def share_data(seg: SegmentOut) -> str:
     return "sh:c" if seg.status == "CLOSEST" else "sh:n"
 
 
-def _segment_blocks(seg: SegmentOut, total: int, i: I18n) -> list[str]:
+def _segment_blocks(seg: SegmentOut, total: int, i: I18n, d: _Detail) -> list[str]:
     blocks: list[str] = []
     if total > 1:
         blocks.append(f"<i>{_e(i.t('status.part', n=seg.index + 1, total=total))}</i>")
     if seg.status == "FOUND" and seg.matches:
         blocks.append(f"<b>{_e(i.t('status.found'))}</b>")
-        hadiths = seg.matches[0].hadiths
-        blocks += _hadith_blocks(hadiths[0], i, TRIM_CHARS)
-        also = _also_in(hadiths[1:], i)
-        if also:
-            blocks.append(also)
+        m = seg.matches[0]
+        blocks += _hadith_blocks(m.hadiths[0], i, d.found_chars, d.he_chars)
+        for label, items in (
+            ("label.also_in", m.hadiths[1:]),
+            ("label.similar_wording", m.similar),
+        ):
+            listed = _hadith_list(label, items, i, d)
+            if listed:
+                blocks.append(listed)
     elif seg.status == "CLOSEST" and seg.matches:
         blocks.append(f"<b>{_e(i.t('status.closest'))}</b>")
         for n, m in enumerate(seg.matches, start=1):
-            h = m.hadiths[0]
             blocks.append(f"{n}.")
-            blocks += _hadith_blocks(h, i, CLOSEST_TRIM_CHARS)
-            also = _also_in(m.hadiths[1:], i)
-            if also:
-                blocks.append(also)
+            blocks += _hadith_blocks(m.hadiths[0], i, d.closest_chars, d.he_chars)
+            for label, items in (
+                ("label.also_in", m.hadiths[1:]),
+                ("label.similar_wording", m.similar),
+            ):
+                listed = _hadith_list(label, items, i, d)
+                if listed:
+                    blocks.append(listed)
     else:
         blocks.append(f"<b>{_e(i.t('status.not_found'))}</b>")
         blocks.append(_e(i.t("safety.not_found")))
-    blocks.append(_e(i.t("safety.not_fatwa")))
     return blocks
 
 
-def _split_plain(block: str, limit: int) -> list[str]:
-    """Split a long plain (tag-free) block at whitespace."""
-    parts: list[str] = []
-    rest = block
-    while tg_len(rest) > limit:
-        cut = rest.rfind(" ", 0, limit)
-        if cut <= 0:
-            cut = limit
-        # Never cut inside an HTML entity such as &amp;
-        amp = rest.rfind("&", 0, cut)
-        if amp != -1 and ";" not in rest[amp:cut]:
-            cut = amp
-        parts.append(rest[:cut].rstrip())
-        rest = rest[cut:].lstrip()
-    parts.append(rest)
-    return parts
+def _ocr_blocks(resp: CheckResponse, i: I18n, d: _Detail) -> list[str]:
+    if resp.ocr is None or not resp.ocr.text.strip():
+        return []
+    preview, _ = _trim(" ".join(resp.ocr.text.split()), d.ocr_chars)
+    blocks = [f"<i>{_e(i.t('ocr.read'))}</i>\n{_e(preview)}"]
+    if resp.ocr.low_confidence:
+        blocks.append(_e(i.t("ocr.low_confidence")))
+    return blocks
 
 
-def _pack(blocks: list[str], i: I18n, limit: int = MAX_MESSAGE) -> list[str]:
-    messages: list[str] = []
-    current = ""
-    cont = f"<i>{_e(i.t('label.continued'))}</i>"
-    for block in blocks:
-        pieces = _split_plain(block, limit - tg_len(cont) - 2) if tg_len(block) > limit else [block]
-        for p in pieces:
-            candidate = f"{current}\n\n{p}" if current else p
-            if tg_len(candidate) <= limit:
-                current = candidate
-                continue
-            if current:
-                messages.append(current)
-            current = f"{cont}\n{p}"
-    if current:
-        messages.append(current)
-    return messages
-
-
-OCR_PREVIEW_CHARS = 300
-
-
-def format_check(resp: CheckResponse, i18n: I18n) -> list[Reply]:
-    """All reply messages for a check, in order; the last one of each segment gets the
-    Share button."""
-    out: list[Reply] = []
-    if resp.ocr is not None:
-        if not resp.segments:
-            return [Reply(_e(i18n.t("ocr.no_text")))]
-        preview, _ = _trim(" ".join(resp.ocr.text.split()), OCR_PREVIEW_CHARS)
-        out.append(Reply(f"<i>{_e(i18n.t('ocr.read'))}</i>\n{_e(preview)}"))
+def _render(resp: CheckResponse, i: I18n, d: _Detail) -> str:
+    blocks = _ocr_blocks(resp, i, d)
+    if resp.ocr is not None and not resp.ocr.text.strip():
+        blocks.append(_e(i.t("ocr.no_text")))
     total = len(resp.segments)
     for seg in resp.segments:
-        msgs = _pack(_segment_blocks(seg, total, i18n), i18n)
-        out += [Reply(m) for m in msgs[:-1]]
-        out.append(Reply(msgs[-1], share=share_data(seg)))
-    return out
+        blocks += _segment_blocks(seg, total, i, d)
+    blocks.append(_e(i.t("safety.not_fatwa")))
+    return "\n\n".join(blocks)
+
+
+def _compact(resp: CheckResponse, i: I18n) -> str:
+    """Last resort when even the leanest level is too long: status and a link per
+    segment, and the safety lines. Always fits (at most ``MAX_SEGMENTS`` segments)."""
+    blocks: list[str] = []
+    total = len(resp.segments)
+    for seg in resp.segments:
+        head = f"{seg.index + 1}/{total} " if total > 1 else ""
+        key = {"FOUND": "status.found", "CLOSEST": "status.closest"}.get(seg.status)
+        if key and seg.matches:
+            h = seg.matches[0].hadiths[0]
+            link = h.original.link if h.original else None
+            name = f"{i.collection(h.collection, h.collection_name)} {h.number}"
+            blocks.append(f"{head}<b>{_e(i.t(key))}</b>\n" + (_a(link, name) if link else _e(name)))
+        else:
+            blocks.append(f"{head}<b>{_e(i.t('status.not_found'))}</b>")
+            blocks.append(_e(i.t("safety.not_found")))
+    blocks.append(_e(i.t("safety.not_fatwa")))
+    return "\n\n".join(blocks)
+
+
+def format_check(resp: CheckResponse, i18n: I18n) -> Reply:
+    """The one reply message for a check, with one Share button per segment."""
+    shares = tuple(share_data(s) for s in resp.segments)
+    for d in LEVELS:
+        text = _render(resp, i18n, d)
+        if tg_len(text) <= MAX_MESSAGE:
+            return Reply(text, shares)
+    return Reply(_compact(resp, i18n), shares)
 
 
 def format_share(kind: str, hadith: HadithOut | None, i18n: I18n, bot: str) -> str:

@@ -18,7 +18,14 @@ import pytesseract
 from hadith_check.errors import CheckTimeoutError
 from hadith_check.ocr.preprocess import preprocess
 
-__all__ = ["OcrEngine", "OcrResult", "OcrTimeoutError", "TesseractEngine"]
+__all__ = [
+    "LOW_CONFIDENCE",
+    "OcrEngine",
+    "OcrResult",
+    "OcrTimeoutError",
+    "TesseractEngine",
+    "is_low_confidence",
+]
 
 _WS = re.compile(r"[ \t]+")
 # Tesseract's OpenMP threads fight each other (and the API's other work) on small
@@ -29,6 +36,14 @@ os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 class OcrTimeoutError(CheckTimeoutError):
     pass
 
+
+# Mean word confidence (0..100), per model set, below which a reading is too unreliable
+# to search: the reply shows the text read and asks the user to send the text instead.
+# Chosen on the OCR dev set (rendered images of dev items, never the OCR test set): per
+# model set, the highest cut-off that rejects at most 10% of the good readings (CER <=
+# 0.25), and never above the most confident bad reading (eval/reports/README.md). The
+# Latin models made no bad reading on the dev set, so nothing is rejected there.
+LOW_CONFIDENCE: dict[str, float] = {"ara": 50.7, "tur+eng": 0.0}
 
 # Confidence points by which a Latin reading must beat the Arabic one when the script is
 # unknown (0 wrong picks on the 52 ambiguous images of the OCR evaluation set; see
@@ -116,3 +131,8 @@ class TesseractEngine:
             return OcrResult(ar_text, ar_conf, self.name, "ara", pre.skew_deg)
         text, conf = self._read(pre.image, langs)
         return OcrResult(text, conf, self.name, langs, pre.skew_deg)
+
+
+def is_low_confidence(result: OcrResult) -> bool:
+    """True when the reading is below its model set's calibrated cut-off."""
+    return 0 <= result.confidence < LOW_CONFIDENCE.get(result.langs, 0.0)

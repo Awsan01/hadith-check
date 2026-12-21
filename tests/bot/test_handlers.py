@@ -219,7 +219,8 @@ async def test_ocr_found_no_text() -> None:
     m.document = None
     m.bot.download = AsyncMock()
     await h.on_private_image(m, deps)
-    assert _answers(m) == [I18n("tr").t("ocr.no_text")]
+    i = I18n("tr")
+    assert _answers(m) == [f"{i.t('ocr.no_text')}\n\n{i.t('safety.not_fatwa')}"]
 
 
 async def test_group_check_needs_reply_and_uses_replied_text() -> None:
@@ -347,3 +348,17 @@ async def test_api_client() -> None:
     with pytest.raises(ApiTimeoutError):
         await c2.check("t", "en")
     await c2.close()
+
+
+def test_keyboard_has_one_share_per_segment() -> None:
+    i = I18n("en")
+    assert h._keyboard(i, ()) is None
+    single = h._keyboard(i, ("sh:n",))
+    assert single is not None
+    assert [b.callback_data for b in single.inline_keyboard[0]] == ["sh:n", "src"]
+    multi = h._keyboard(i, ("sh:f:hadith-api:bukhari:1", "sh:n"))
+    assert multi is not None
+    shares, sources = multi.inline_keyboard
+    assert [b.callback_data for b in shares] == ["sh:f:hadith-api:bukhari:1", "sh:n"]
+    assert [b.text for b in shares] == [f"{i.t('button.share')} 1", f"{i.t('button.share')} 2"]
+    assert [b.callback_data for b in sources] == ["src"]

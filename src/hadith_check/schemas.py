@@ -72,6 +72,9 @@ class MatchOut(BaseModel):
     hadiths: list[HadithOut]  # the same text in each collection, shown separately
     dense: float
     lexical: float
+    # Near-identical wordings grouped with this match (policy Q9): listed as "similar
+    # wording also in", each with its own number and gradings; never "the same hadith".
+    similar: list[HadithOut] = Field(default_factory=list)
 
 
 class SegmentOut(BaseModel):
@@ -93,6 +96,9 @@ class OcrOut(BaseModel):
     confidence: float
     engine: str
     langs: str
+    # Below the calibrated cut-off (ocr.engine.is_low_confidence): the text was not
+    # searched; the reply shows it and asks the user to send the text instead.
+    low_confidence: bool = False
 
 
 class CheckResponse(BaseModel):

@@ -29,6 +29,7 @@ care, because they are forwarded to groups.
 | `status.part` | Part {n} of {total} | Bölüm {n} / {total} | الجزء {n} من {total} |
 | `label.number` | No. {number} | Hadis no. {number} | رقم {number} |
 | `label.also_in` | Same text also in: | Aynı metin şuralarda da var: | النص نفسه موجود أيضًا في: |
+| `label.similar_wording` | Similar wording also in: | Benzer lafız şuralarda da var: | لفظ مشابه أيضًا في: |
 | `label.grades` | Gradings as recorded in the source: | Kaynakta kayıtlı hükümler: | الأحكام كما وردت في المصدر: |
 | `label.translation` | Published translation | Yayımlanmış tercüme | ترجمة منشورة |
 | `label.translator` | translator: {translator} | mütercim: {translator} | المترجم: {translator} |
@@ -37,6 +38,9 @@ care, because they are forwarded to groups.
 | `label.link` | Source | Kaynak | المصدر |
 | `label.full_text` | Full text | Metnin tamamı | النص الكامل |
 | `label.text_truncated` | (shortened; see the full text at the source) | (kısaltıldı; metnin tamamı için kaynağa bakın) | (مختصر؛ النص الكامل في المصدر) |
+| `label.text_link_only` | Text not shown here, to keep this reply in one message; read it unchanged at the source: | Yanıt tek mesajda kalsın diye metin burada gösterilmedi; kaynakta değiştirilmeden okuyabilirsiniz: | لم يُعرض النص هنا حتى يبقى الرد في رسالة واحدة؛ اقرأه دون تغيير في المصدر: |
+| `label.full_entry` | Full entry on HadeethEnc.com | HadeethEnc.com'daki kaydın tamamı | المدخل الكامل في HadeethEnc.com |
+| `label.and_more` | … and {n} more | … ve {n} tane daha | … و{n} غيرها |
 | `label.continued` | (continued) | (devamı) | (تابع) |
 | `credit.hadith_api` | Data: hadith-api (fawazahmed0), edition {edition}, public domain | Veri: hadith-api (fawazahmed0), {edition} baskısı, kamu malı | البيانات: hadith-api (fawazahmed0)، النسخة {edition}، ملكية عامة |
 | `credit.hadeethenc` | Source: HadeethEnc.com, {edition} {version} | Kaynak: HadeethEnc.com, {edition} {version} | المصدر: HadeethEnc.com، {edition} {version} |
@@ -57,6 +61,7 @@ care, because they are forwarded to groups.
 | `error.share_expired` | This result is no longer available. Please check the text again. | Bu sonuç artık mevcut değil. Lütfen metni tekrar kontrol edin. | هذه النتيجة لم تعد متاحة. يُرجى التحقق من النص مرة أخرى. |
 | `ocr.read` | 📷 Text read from the image (reading errors are possible): | 📷 Resimden okunan metin (okuma hataları olabilir): | 📷 النص المقروء من الصورة (قد توجد أخطاء في القراءة): |
 | `ocr.no_text` | I could not read any text in this image. Please send a clearer screenshot, or send the text itself. | Bu resimde okunabilir bir metin bulamadım. Lütfen daha net bir ekran görüntüsü veya metnin kendisini gönderin. | لم أتمكن من قراءة أي نص في هذه الصورة. يُرجى إرسال لقطة شاشة أوضح، أو إرسال النص نفسه. |
+| `ocr.low_confidence` | ⚠️ This image was hard to read, so I did not search it: a misread text could give a wrong result. Please send the hadith as text instead. | ⚠️ Bu resim zor okundu, bu yüzden arama yapmadım: yanlış okunan bir metin yanlış sonuç verebilir. Lütfen hadisi metin olarak gönderin. | ⚠️ كانت قراءة هذه الصورة ضعيفة، فلم أبحث بها؛ لأن النص المقروء خطأً قد يعطي نتيجة خاطئة. يُرجى إرسال الحديث نصًّا بدلًا من الصورة. |
 | `error.image_invalid` | Please send a JPEG, PNG or WEBP image of at most {max_mb} MB. | Lütfen en fazla {max_mb} MB boyutunda bir JPEG, PNG veya WEBP resmi gönderin. | يُرجى إرسال صورة بصيغة JPEG أو PNG أو WEBP لا يزيد حجمها على {max_mb} ميغابايت. |
 | `group.reply_needed` | Reply to a message with /check to check it. | Bir mesajı kontrol etmek için onu /check ile yanıtlayın. | للتحقق من رسالة، ردّ عليها بالأمر /check. |
 | `collection.bukhari` | Sahih al-Bukhari | Sahîh-i Buhârî | صحيح البخاري |

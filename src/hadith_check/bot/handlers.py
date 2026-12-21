@@ -67,17 +67,19 @@ def _i18n(deps: BotDeps, user: Any) -> I18n:
     return I18n(deps.prefs.get(_user_key(deps, user.id)) or lang_from_telegram(user.language_code))
 
 
-def _keyboard(i: I18n, share: str | None) -> InlineKeyboardMarkup | None:
-    if share is None:
+def _keyboard(i: I18n, shares: tuple[str, ...]) -> InlineKeyboardMarkup | None:
+    """Share and Sources buttons; with several segments, one numbered Share per part."""
+    if not shares:
         return None
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text=i.t("button.share"), callback_data=share),
-                InlineKeyboardButton(text=i.t("button.sources"), callback_data="src"),
-            ]
-        ]
-    )
+    sources = InlineKeyboardButton(text=i.t("button.sources"), callback_data="src")
+    if len(shares) == 1:
+        share = InlineKeyboardButton(text=i.t("button.share"), callback_data=shares[0])
+        return InlineKeyboardMarkup(inline_keyboard=[[share, sources]])
+    parts = [
+        InlineKeyboardButton(text=f"{i.t('button.share')} {n}", callback_data=data)
+        for n, data in enumerate(shares, start=1)
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[parts, [sources]])
 
 
 def _sources_text(i: I18n, deps: BotDeps) -> str:
@@ -193,13 +195,13 @@ async def _admit(message: Message, deps: BotDeps, i: I18n, ukey: str) -> bool:
 async def _send_result(
     message: Message, resp: CheckResponse, i: I18n, ukey: str, t0: float, kind: str
 ) -> None:
-    for reply in format_check(resp, i):
-        await message.answer(
-            reply.text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=_keyboard(i, reply.share),
-            link_preview_options=NO_PREVIEW,
-        )
+    reply = format_check(resp, i)  # always one message
+    await message.answer(
+        reply.text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=_keyboard(i, reply.shares),
+        link_preview_options=NO_PREVIEW,
+    )
     log.info(
         kind,
         extra={
