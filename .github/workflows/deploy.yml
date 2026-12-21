@@ -31,7 +31,12 @@ jobs:
   deploy:
     # Off until the owner has a server and has set the secrets above, then the
     # repository variable DEPLOY_ENABLED=true (gh variable set DEPLOY_ENABLED --body true).
-    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    # Runs only from main or a v* tag: a published release's ref is its tag, and a
+    # manual run started from any other branch is skipped, so the deployment files
+    # copied to the server always come from main or a release tag.
+    if: >-
+      ${{ vars.DEPLOY_ENABLED == 'true' &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production

@@ -20,8 +20,9 @@ concurrency:
 jobs:
   deploy:
     # Pages on a free plan needs a public repository (and Settings, Pages, Source:
-    # GitHub Actions). Until then the job is skipped instead of failing.
-    if: ${{ !github.event.repository.private }}
+    # GitHub Actions). Until then the job is skipped instead of failing. Publishes only
+    # from main, also when started by hand.
+    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

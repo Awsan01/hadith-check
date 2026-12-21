@@ -16,10 +16,25 @@ permissions:
 
 env:
   PARTS: 8
+  # Passed to shell steps through the environment, never pasted into a script.
+  TAG: ${{ inputs.tag }}
 
 jobs:
+  check-tag:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Only release tags such as v0.1.0 or v0.1.0-rc.1
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag (expected v<major>.<minor>.<patch>[-pre])"
+            exit 1
+          fi
+
   encode:
     name: Encode part ${{ matrix.part }}
+    needs: check-tag
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -29,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -72,6 +87,6 @@ jobs:
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILE: ${{ steps.pack.outputs.file }}
         run: |
-          gh release upload "${{ inputs.tag }}" "${{ steps.pack.outputs.file }}" SHA256SUMS \
-            --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "$FILE" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
