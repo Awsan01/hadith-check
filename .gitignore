@@ -9,6 +9,17 @@ deploy/.env
 # Data — downloaded by scripts, never committed
 # (raw downloads, index shards, release tarballs, rendered evaluation images)
 data/
+
+# Real forwarded messages stay on the labeller's machine: only these files are tracked.
+eval/real/*
+!eval/real/README.md
+!eval/real/template.csv
+!eval/real/score.py
+!eval/real/results/
+eval/real/results/*
+!eval/real/results/README.md
+!eval/real/results/*.md
+!eval/real/results/*.json
 *.parquet
 *.onnx
 models/

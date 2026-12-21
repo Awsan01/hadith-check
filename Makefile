@@ -1,6 +1,6 @@
 .PHONY: install lint format typecheck test test-db coverage-core check precommit \
         migrate download ingest check-updates index index-encode index-import \
-        eval-generate eval eval-ocr-generate eval-ocr
+        eval-generate eval eval-ocr-generate eval-ocr eval-real
 
 install:
 	uv sync
@@ -73,3 +73,8 @@ eval-ocr-generate:
 
 eval-ocr:
 	uv run python -m hadith_check.evaluation.run eval-ocr
+
+# Hand-labelled real messages (eval/real/private/, never committed): aggregate results
+# go to eval/real/results/, reported separately from the synthetic sets.
+eval-real:
+	uv run python -m hadith_check.evaluation.real

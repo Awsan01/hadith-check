@@ -1,0 +1,4 @@
+id,collected_on,channel,lang,match_type,gold_hadith_ids,input_text,image_file,notes
+example-1,2026-12-21,whatsapp,ar,exact,hadith-api:bukhari:1,إنما الأعمال بالنيات وإنما لكل امرئ ما نوى,,"Example row (skipped by the script). Copy the message text exactly as received, minus names and numbers."
+example-2,2026-12-21,telegram,tr,translated,hadith-api:bukhari:1;hadeethenc:2962,,screenshot-0001.jpg,"Example row (skipped). A screenshot: put the file in eval/real/private/images/."
+example-3,2026-12-21,whatsapp,ar,not_in_corpus,,من قرأ هذه الرسالة وأرسلها إلى عشرة أشخاص,,"Example row (skipped). Not in the collections we search: leave gold_hadith_ids empty."
