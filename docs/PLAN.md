@@ -107,5 +107,6 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
 - Recall@5 ≥ 0.90 on Arabic exact + partial
 - FOUND precision ≥ 0.95 (policy Q9: the source is the best-matching wording shown or a
   near-identical wording listed with it; strict precision reported alongside)
-- FOUND on at most 1% of not-in-corpus texts
+- FOUND on at most 1% of not-in-corpus texts (held-out hadiths and leave-gold-out queries
+  whose source no searchable text contains or covers; `evaluation/isolation.py`)
 - p95 latency ≤ 3 s text, ≤ 8 s image, on 2 vCPU

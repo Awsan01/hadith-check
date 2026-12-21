@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import resource
 import subprocess
 import sys
@@ -40,6 +41,7 @@ from hadith_check.evaluation.calibrate import (
 )
 from hadith_check.evaluation.datasets import EvalItem, MatchType, read_jsonl, write_jsonl
 from hadith_check.evaluation.generate import GenConfig, generate, load_corpus
+from hadith_check.evaluation.isolation import Verdict, check_keys
 from hadith_check.evaluation.metrics import (
     ItemOutcome,
     SegmentOutcome,
@@ -63,9 +65,12 @@ GATES: dict[str, tuple[float, str]] = {
     "recall@5_ar_exact_partial": (0.90, ">="),
     "found_precision": (0.95, ">="),
     "latency_p95_text_ms": (3000.0, "<="),
+    # FOUND share over all not-in-corpus test texts: held-out hadiths and leave-gold-out
+    # queries whose source passes the two-way check (evaluation/isolation.py).
     "not_in_corpus_found_rate": (0.01, "<="),
 }
 CACHE_VERSION = "v2"  # bump when the cached search results change shape
+ISOLATION_VERSION = "v3"  # two-way not-in-corpus check (v2: one-way)
 
 # Calibration on dev (never on test):
 TARGET_PRECISION = 0.97  # FOUND precision, above the 0.95 gate
@@ -76,7 +81,13 @@ STRICT_PRECISION_MIN = 0.96  # the best-matching wording shown is itself the sou
 # segments) of the best feasible one is installed.
 SIMILAR_GRID = (0.98, 0.96, 0.94, 0.92, 0.90, 0.88, 0.86, 0.84, 0.82, 0.80)
 COVERAGE_SLACK = 0.01
-ISOLATION_MAX_SIM = 0.5  # same rule as the held-out hadiths (evaluation.generate)
+_HELDOUT_RE = re.compile(r"held-out hadith (\S+);")
+
+
+def heldout_source(item: EvalItem) -> str | None:
+    """The held-out hadith a not-in-corpus item was made from (recorded in its notes)."""
+    m = _HELDOUT_RE.search(item.notes)
+    return m.group(1) if m else None
 
 
 @dataclass(slots=True)
@@ -168,42 +179,10 @@ def _cached(path: Path) -> list[Searched] | None:
     return data
 
 
-def _isolated(engine: Engine, keys: set[str]) -> set[str]:
-    """Hadith keys with no near-duplicate in another cluster (trigram word similarity
-    of their Arabic matn below ``ISOLATION_MAX_SIM``, as for the held-out hadiths).
-    Cached, because the check scans the trigram index once per key."""
-    path = CACHE / f"isolated-{CACHE_VERSION}.json"
-    known: dict[str, bool] = json.loads(path.read_text()) if path.exists() else {}
-    todo = sorted(k for k in keys if k not in known)
-    if todo:
-        matn_sql = text(
-            """
-            SELECT h.cluster_id, t.matn_search FROM hadiths h
-            JOIN hadith_texts t ON t.hadith_id = h.id AND t.role = 'original'
-            WHERE h.key = :k LIMIT 1
-            """
-        )
-        sim_sql = text(
-            """
-            SELECT coalesce(max(word_similarity(:q, t.matn_search)), 0)
-            FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
-            WHERE t.role = 'original' AND h.cluster_id <> :cid AND :q <% t.matn_search
-            """
-        )
-        with engine.connect() as conn:
-            conn.execute(text(f"SET pg_trgm.word_similarity_threshold = {ISOLATION_MAX_SIM}"))
-            for n, k in enumerate(todo, start=1):
-                row = conn.execute(matn_sql, {"k": k}).first()
-                if row is None:
-                    known[k] = False
-                    continue
-                sim = conn.execute(sim_sql, {"q": row[1], "cid": int(row[0])}).scalar_one()
-                known[k] = float(sim) < ISOLATION_MAX_SIM
-                if n % 200 == 0:
-                    print(f"[isolation] {n}/{len(todo)}", flush=True)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(known, sort_keys=True))
-    return {k for k in keys if known.get(k)}
+def _verdicts(engine: Engine, keys: set[str], heldout: set[int]) -> dict[str, Verdict]:
+    """Two-way not-in-corpus check for source hadiths (cached; see evaluation/isolation.py).
+    Held-out clusters are not searchable, so they never count as holding a text."""
+    return check_keys(engine, keys, heldout, cache=CACHE / f"isolated-{ISOLATION_VERSION}.json")
 
 
 def leave_out_items(
@@ -240,14 +219,17 @@ def _search_cached(
     split_merged: bool,
     extra_exclude: dict[str, int] | None = None,
 ) -> list[Searched]:
+    """Searched items, reusing an earlier run's results per item id (same code, data and
+    index); only items that were not searched before are searched now."""
     path = CACHE / f"{name}.pkl"
-    found = _cached(path)
-    if found is not None:
-        return found
-    retriever.search("warm up")  # load caches before timing
-    out = search_items(retriever, items, exclude, name, split_merged, extra_exclude)
-    _store(path, out)
-    return out
+    done = {s.item.id: s for s in (_cached(path) or [])}
+    todo = [it for it in items if it.id not in done]
+    if todo:
+        retriever.search("warm up")  # load caches before timing
+        for s in search_items(retriever, todo, exclude, name, split_merged, extra_exclude):
+            done[s.item.id] = s
+        _store(path, list(done.values()))
+    return [done[it.id] for it in items]
 
 
 def _store(path: Path, data: list[Searched]) -> None:
@@ -343,7 +325,7 @@ def _labeled(
 
 
 def calibrate_q9(
-    dev: list[Searched], gold_map: dict[str, int]
+    dev: list[Searched], gold_map: dict[str, int], neg_found_max: float = NEG_FOUND_MAX
 ) -> tuple[Thresholds, dict[str, float], list[dict[str, object]]]:
     """Fit the decision for each near-identical wording cut-off and install the strictest
     one that keeps (almost) all of the best feasible coverage. Dev only."""
@@ -354,13 +336,13 @@ def calibrate_q9(
         th, cal = calibrate_model(
             _labeled(dev, gold_map, tau),
             target=TARGET_PRECISION,
-            neg_found_max=NEG_FOUND_MAX,
+            neg_found_max=neg_found_max,
             similar_min=tau,
         )
         feasible = (
             cal["dev_found_correct"] > 0
             and cal["dev_found_precision_strict"] >= STRICT_PRECISION_MIN
-            and cal["dev_negative_found_rate"] <= NEG_FOUND_MAX
+            and cal["dev_negative_found_rate"] <= neg_found_max
         )
         fits[tau] = (th, cal)
         rows.append({"similar_min": tau, "feasible": feasible, **cal})
@@ -451,6 +433,7 @@ def cmd_eval(
     rerank: bool = False,
     rule: str = "model",
     tag_suffix: str = "",
+    neg_found_max: float = NEG_FOUND_MAX,
 ) -> None:
     import torch
 
@@ -473,20 +456,32 @@ def cmd_eval(
         for it in dev + test
         if not it.is_negative and len(it.gold_hadith_ids) == 1
     }
-    isolated = _isolated(engine, single)
+    held = {k for it in dev + test if (k := heldout_source(it))}
+    verdicts = _verdicts(engine, single | held, exclude)
+    isolated = {k for k, v in verdicts.items() if v.isolated}
     dev_lo, dev_lo_x = leave_out_items(dev, isolated, gold_map)
     test_lo, test_lo_x = leave_out_items(test, isolated, gold_map)
+    # Held-out items whose text is still in the searchable corpus are not fair negatives.
+    dropped = {
+        it.id: verdicts[k]
+        for it in dev + test
+        if (k := heldout_source(it)) is not None and not verdicts[k].isolated
+    }
 
     tag = (
         ("split" if split_merged else "base") + ("-rerank" if rerank else "") + "-" + CACHE_VERSION
     )
-    dev_s = _search_cached(retriever, f"{tag}-dev", dev, exclude, split_merged)
+    dev_s = [
+        s
+        for s in _search_cached(retriever, f"{tag}-dev", dev, exclude, split_merged)
+        if s.item.id not in dropped
+    ]
     dev_lo_s = _search_cached(
         retriever, f"{tag}-dev-leaveout", dev_lo, exclude, split_merged, dev_lo_x
     )
     grid: list[dict[str, object]] = []
     if rule == "model":
-        th, cal, grid = calibrate_q9(dev_s + dev_lo_s, gold_map)
+        th, cal, grid = calibrate_q9(dev_s + dev_lo_s, gold_map, neg_found_max)
     else:
         feats = [
             f
@@ -505,7 +500,11 @@ def cmd_eval(
     if install:
         THRESHOLDS.write_text(json.dumps(payload, indent=2) + "\n")
 
-    test_s = _search_cached(retriever, f"{tag}-test", test, exclude, split_merged)
+    test_s = [
+        s
+        for s in _search_cached(retriever, f"{tag}-test", test, exclude, split_merged)
+        if s.item.id not in dropped
+    ]
     test_lo_s = _search_cached(
         retriever, f"{tag}-test-leaveout", test_lo, exclude, split_merged, test_lo_x
     )
@@ -517,11 +516,13 @@ def cmd_eval(
     ar_ep = [o for o in outs if o.lang == "ar" and o.match_type in ("exact", "partial")]
     nic = [o for o in outs if o.match_type == MatchType.NOT_IN_CORPUS.value]
     nic_sum = summarize(nic)
+    lo_sum = summarize(lo_outs)
+    both_sum = summarize(nic + lo_outs)
     gate_vals = {
         "recall@5_ar_exact_partial": summarize(ar_ep)["recall@5"],
         "found_precision": overall["found_precision"],
         "latency_p95_text_ms": overall["latency_p95_ms"],
-        "not_in_corpus_found_rate": nic_sum["false_found_on_negatives"],
+        "not_in_corpus_found_rate": both_sum["false_found_on_negatives"],
     }
     gates = {
         k: {
@@ -533,8 +534,7 @@ def cmd_eval(
         }
         for k, v in gate_vals.items()
     }
-    lo_sum = summarize(lo_outs)
-    safety = {
+    safety: dict[str, object] = {
         name: {
             "items": int(sm["negatives"] or 0),
             "found": int(sm["negatives_found"] or 0),
@@ -545,7 +545,27 @@ def cmd_eval(
             "found_rate": sm["false_found_on_negatives"],
             "found_rate_upper95": sm["false_found_upper95"],
         }
-        for name, sm in (("not_in_corpus", nic_sum), ("leave_out", lo_sum))
+        for name, sm in (
+            ("not_in_corpus", nic_sum),
+            ("leave_out", lo_sum),
+            ("combined", both_sum),
+        )
+    }
+    test_ids = {it.id for it in test}
+    safety["dropped"] = {
+        "dev": sum(1 for i in dropped if i not in test_ids),
+        "test": [
+            {
+                "item": i,
+                "source": heldout_source(next(it for it in test if it.id == i)),
+                "reason": v.reason,
+                "by": v.by,
+            }
+            for i, v in sorted(dropped.items())
+            if i in test_ids
+        ],
+        "leave_out_sources_checked": len(single),
+        "leave_out_sources_isolated": len(single & isolated),
     }
     stage_names = ("encode", "dense", "sparse", "lexical", "similar", "total")
     stage = {
@@ -579,6 +599,8 @@ def cmd_eval(
             "heldout_hadiths": len(heldout_keys),
             "dev_leave_out": len(dev_lo),
             "test_leave_out": len(test_lo),
+            "dev_heldout_dropped": sum(1 for i in dropped if i not in {it.id for it in test}),
+            "test_heldout_dropped": sum(1 for i in dropped if i in {it.id for it in test}),
         },
         "environment": {
             "cpu": platform.processor() or platform.machine(),
@@ -786,8 +808,8 @@ def _render_safety(r: dict) -> str:  # type: ignore[type-arg]
         return ""
 
     def line(name: str, label: str) -> str:
-        x = sf[name]
-        if not x["items"]:
+        x = sf.get(name)
+        if not x or not x["items"]:
             return f"| {label} | 0 | – | – | – | – |"
         rate = _pct(x["found_rate"])
         upper = _pct(x["found_rate_upper95"])
@@ -797,16 +819,35 @@ def _render_safety(r: dict) -> str:  # type: ignore[type-arg]
             f"{x['found']} FOUND / {x['closest_only']} CLOSEST |"
         )
 
+    dropped = sf.get("dropped")
+    dropped_md = ""
+    if dropped is not None:
+        rows = "\n".join(
+            f"| {d['item']} | {d['source']} | {d['reason']} | {d['by']} |" for d in dropped["test"]
+        )
+        dropped_md = f"""
+Negatives must not be in the searchable corpus under another number. A source text
+counts as not in the corpus only if no searchable text contains it **and** none covers
+at least half of it (`evaluation/isolation.py`, applied the same way to dev and test).
+Leave-gold-out sources passing the check: {dropped["leave_out_sources_isolated"]} of
+{dropped["leave_out_sources_checked"]}. Held-out items set aside: {dropped["dev"]} on dev,
+{len(dropped["test"])} on test:
+
+| test item | held-out source | reason | other hadith |
+|---|---|---|---|
+{rows}
+"""
     return f"""## Not-in-corpus safety (gate: FOUND on at most 1%)
 
 | set | texts | NOT_FOUND | FOUND | CLOSEST only | of those not NOT_FOUND |
 |---|---|---|---|---|---|
-{line("not_in_corpus", "not_in_corpus (held-out hadiths; gate)")}
-{line("leave_out", "leave-gold-out (supplementary)")}
+{line("not_in_corpus", "held-out hadiths")}
+{line("leave_out", "leave-gold-out queries")}
+{line("combined", "**all not-in-corpus texts (gate)**")}
 
 A FOUND answer here would name a hadith the text does not come from; CLOSEST shows
 possible matches and asks the user to compare.
-
+{dropped_md}
 """
 
 
@@ -1096,6 +1137,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--ocr-split", choices=["test", "dev"], default="test", help="OCR set for *-ocr commands"
     )
+    p.add_argument(
+        "--neg-found-max",
+        type=float,
+        default=NEG_FOUND_MAX,
+        help="largest FOUND share allowed on dev not-in-corpus texts during calibration",
+    )
     args = p.parse_args(argv)
     settings = get_settings()
     engine = create_engine(settings.sqlalchemy_url())
@@ -1117,6 +1164,7 @@ def main(argv: list[str] | None = None) -> int:
             rerank=args.rerank,
             rule=args.rule,
             tag_suffix=f"-{args.tag}" if args.tag else "",
+            neg_found_max=args.neg_found_max,
         )
     return 0
 

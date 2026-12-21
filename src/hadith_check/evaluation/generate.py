@@ -7,9 +7,10 @@ in the index, so its entries can still be retrieved.
 Splits are made per cluster (identical matn across collections), so dev and test never
 share a hadith. A small share of clusters is held out: at evaluation time they are
 excluded from retrieval, and queries built from them are ``not_in_corpus`` negatives.
-Held-out clusters are chosen among those with no near-duplicate elsewhere in the corpus
-(trigram word similarity below ``HELDOUT_MAX_SIM``), so that a correct system has
-nothing to find for them.
+Held-out clusters are chosen among those whose text is not in the corpus under another
+number, in either direction (``evaluation.isolation``), so that a correct system has
+nothing to find for them. The committed sets were drawn with a one-way check; the
+evaluation applies the two-way check to them (eval/reports/README.md, entry 13).
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ from hadith_check.evaluation.noise import drop_words, strip_diacritics, swap_wor
 __all__ = ["Corpus", "GenConfig", "Hadith", "generate", "load_corpus", "split_of"]
 
 MIN_WORDS = 6
-HELDOUT_MAX_SIM = 0.5
 
 
 @dataclass(slots=True)
@@ -105,25 +105,15 @@ def load_corpus(engine: Engine) -> Corpus:
 
 
 def _isolated(engine: Engine, candidates: list[Hadith], limit: int) -> list[Hadith]:
-    """Keep held-out candidates with no near-duplicate outside their own cluster."""
-    sql = text(
-        """
-        SELECT coalesce(max(word_similarity(:q, t.matn_search)), 0)
-        FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
-        WHERE t.role = 'original' AND h.cluster_id <> :cid AND :q <% t.matn_search
-        """
-    )
-    from hadith_check.core.normalize import normalize
+    """Keep held-out candidates whose text no other cluster holds (two-way check)."""
+    from hadith_check.evaluation.isolation import check_key
 
     out: list[Hadith] = []
-    with engine.connect() as conn:
-        conn.execute(text(f"SET pg_trgm.word_similarity_threshold = {HELDOUT_MAX_SIM}"))
-        for h in candidates:
-            sim = conn.execute(sql, {"q": normalize(h.matn_ar), "cid": h.cluster_id}).scalar_one()
-            if float(sim) < HELDOUT_MAX_SIM:
-                out.append(h)
-            if len(out) >= limit:
-                break
+    for h in candidates:
+        if check_key(engine, h.key).isolated:
+            out.append(h)
+        if len(out) >= limit:
+            break
     return out
 
 
