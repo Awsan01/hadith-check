@@ -206,6 +206,39 @@ model revision changes.
 4. On the server: `dc run --rm cli python -m hadith_check.ingest.cli all`, then index
    `fetch` and `import` as in *First deployment* step 7, then `dc restart worker`.
 
+## Upgrade pgvector (0.8 to 1.0)
+
+pgvector 1.0's image is built on Debian 13 (glibc 2.41) instead of Debian 12 (glibc
+2.36). The database files are reused as they are, but PostgreSQL then warns about a
+collation version mismatch ("created using collation version 2.36, but the operating
+system provides version 2.41"), and indexes must be rebuilt once. The extension's
+SQL objects are updated with `ALTER EXTENSION`. All steps as the deploy user:
+
+1. Back up: `./backup.sh` (and keep the dump until the upgrade is confirmed).
+2. Deploy the release with the new image (it changes `compose.yaml`), or by hand:
+   `dc pull postgres && dc up -d postgres`.
+3. Update the extension and rebuild the indexes (about 4 minutes on 4 CPUs; the bot
+   answers "service not available" meanwhile):
+
+   ```bash
+   dc stop api worker bot
+   dc exec -T postgres psql -U postgres -d hadith_check -v ON_ERROR_STOP=1 <<'SQL'
+   ALTER EXTENSION vector UPDATE;
+   SET maintenance_work_mem = '1GB';
+   REINDEX DATABASE hadith_check;
+   ALTER DATABASE hadith_check REFRESH COLLATION VERSION;
+   SQL
+   dc exec -T postgres psql -U postgres -d postgres -c "ALTER DATABASE postgres REFRESH COLLATION VERSION; ALTER DATABASE template1 REFRESH COLLATION VERSION;"
+   dc up -d
+   dc exec -T api python -m hadith_check.smoke
+   ```
+
+4. Check: `dc exec -T postgres psql -U postgres -d hadith_check -Atc "select extversion from pg_extension where extname = 'vector'"`
+   prints `1.0.0`, and `dc logs postgres` shows no collation warning.
+
+Rollback: restore the backup into the old image (see *Backups and restore*); the 1.0
+extension cannot be downgraded in place.
+
 ## Logs and metrics
 
 ```bash

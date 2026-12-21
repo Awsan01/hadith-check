@@ -106,7 +106,7 @@ PyTorch, Tesseract ara/tur/eng; non-root uid 10001) runs every service:
 
 | service | role | network |
 |---|---|---|
-| postgres | pgvector 0.8.1 on PostgreSQL 16, `en_US.UTF-8` locale | internal |
+| postgres | pgvector 1.0.0 on PostgreSQL 16 (Debian 13), `en_US.UTF-8` locale | internal |
 | redis | job queue, **no persistence** (`--save "" --appendonly no`) | internal |
 | migrate | `alembic upgrade head` as the schema owner, then exits | internal |
 | worker | arq worker: model + OCR; runs checks; offline (`HF_HUB_OFFLINE=1`) | internal |
