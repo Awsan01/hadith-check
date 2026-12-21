@@ -77,3 +77,54 @@ hadiths as not-in-corpus negatives.
    0.933 to 0.767, Recall@5 0.983 to 0.950, p50 latency 0.6 s to 13.8 s, p95 1.0 s to
    15.7 s. It hurts both quality and latency here, so `RERANKER_ENABLED` stays off; any
    future use needs a GPU and a passage choice better suited to the cross-encoder.
+
+## 2026-12-21
+
+Corpus and index rebuilt from the pinned sources (identical counts: 40,094 hadiths,
+146,849 texts, 128,197 chunks; bge-m3 encoded with bfloat16 on CPU). Evaluation database:
+PostgreSQL 16 with pgvector 0.8.7 (production pins 0.8.1).
+
+10. **Near-identical wording (Q9) and the not-in-corpus safety gate**, `2026-12-21.md`.
+    The owner decided Q9 (group near-identical wordings with the top match, strict rule,
+    threshold set on the calibration set) and added a gate: at most 1% of not-in-corpus
+    texts may get FOUND. Changes, all designed and fitted on **dev only**:
+    - near-identical wording is a symmetric word-sequence measure (`core/wording.py`);
+      candidates above the cut-off do not count as competition, the reply lists them as
+      "similar wording also in". The cut-off grid (0.98 to 0.80) was searched on dev;
+      0.94 is the strictest value within 1% of the best dev coverage (358 correct FOUND
+      against 343 without grouping and 362 at best);
+    - the FOUND cut-off now also requires FOUND on at most 0.5% of dev negatives. To
+      measure that, dev negatives were extended with **leave-gold-out** queries: dev
+      positives whose source has no near-duplicate, searched with the source removed
+      (125 queries; 235 negative items in all). Folds are drawn per query.
+
+    Test results: Recall@5 on Arabic exact/partial 0.953, FOUND precision 0.995
+    (strict 0.981), p95 latency 1.5 s: these gates pass. **The safety gate fails**: 4 of
+    180 not-in-corpus texts got FOUND (2.2%; the leave-gold-out test negatives agree, 6 of
+    256, 2.3%). On dev it was 1 of 235. Of the 33 not-in-corpus texts that did not get
+    NOT_FOUND, 4 got FOUND and 29 CLOSEST. Coverage fell from 0.79 to 0.66 (more answers
+    are CLOSEST), FOUND on not-in-corpus texts from 10% to 2.2%.
+
+    Error analysis of the 10 FOUND answers on test negatives (done after the result; it
+    changed nothing in this report): 2 are the same text under another number (Bukhari
+    3619 and 3618; Bukhari 4130 and 4137); 4 are messages that contain a shorter hadith of
+    the corpus in full (for example Tirmidhi 2670 contains "الدال على الخير كفاعله",
+    Dehlawi 5); 1 is the same supplication with its parts in another order (Tirmidhi 3482,
+    Abu Dawud 1548); 3 are different texts that overlap, two of them about the same event.
+    The negatives are chosen by checking only whether the held-out text is contained in
+    another text, not the reverse and not reordered wording, so several "not-in-corpus"
+    texts are in the corpus under another number. The 1% gate therefore mixes label noise
+    with real errors; fixing the selection would change the test set after seeing its
+    result, so it is left to the owner (see the open decision in the session report).
+11. **OCR dev set and the low-confidence rule**, `2026-12-21-ocr-dev.md`. 240 images
+    rendered from dev items (never the OCR test set). Per OCR model set, the cut-off is
+    the highest that rejects at most 10% of good readings (CER <= 0.25) and never more
+    than the most confident bad reading: Arabic 50.7 (rejects 58% of bad and 9.9% of
+    good Arabic readings), Latin 40.1 (one bad reading on dev: an Arabic image read with
+    the Latin models). A first estimate grouped readings by message language and gave no
+    Latin cut-off; the installed values are the ones of this report.
+12. **OCR test set with the low-confidence rule**, `2026-12-21-ocr.md` (installed decision
+    and cut-offs, no tuning on this set): image p95 2.9 s (gate 8 s, passes). The rule set
+    aside 41 of 240 images, 31 of the 60 bad readings and 10 of the 180 good ones (2 of
+    which would have been a correct FOUND). On the images that were searched, FOUND
+    precision is 1.000 and Recall@5 0.942; no not-in-corpus image got FOUND.

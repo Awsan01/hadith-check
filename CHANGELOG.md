@@ -8,6 +8,31 @@ All notable changes to this project. The format follows
 
 ## [0.1.0] - unreleased (release candidate)
 
+### Changes since the first release candidate build (beta)
+- Near-identical wordings (owner's decision on Q9): when other collections have a
+  near-identical wording of the match, the reply is FOUND with the best-matching wording
+  and lists the others as "similar wording also in", never as "the same hadith". The
+  cut-off is calibrated on the dev set; different hadiths still give CLOSEST.
+- Not-in-corpus safety gate: at most 1% of texts that are not in the collections may get
+  FOUND. The decision is calibrated with leave-gold-out negatives (dev queries searched
+  without their source) as well as the held-out hadiths. On the test set FOUND precision is
+  0.995 and coverage 0.66 (0.79 before); FOUND on not-in-corpus texts fell from 10% to
+  2.2%, still above the 1% gate (`eval/reports/2026-12-21.md`).
+- Every check is answered in one Telegram message. HadeethEnc texts are shown whole or
+  replaced by a link to the entry, never cut; hadith-api's Turkish and English editions
+  are shown first, HadeethEnc's translation when it is the only one (credited, with its
+  version and a link to the full entry).
+- Screenshots: the reply shows the text that was read; when the reading is unreliable
+  (a confidence cut-off per script, chosen on a new OCR dev set), the bot does not
+  search and asks for the text instead. On the OCR test images it set aside 31
+  of 60 bad readings and 10 of 180 good ones; image p95 2.9 s
+  (`eval/reports/2026-12-21-ocr.md`).
+- `eval/real/`: a labelling template and scoring for real forwarded messages; the
+  messages are never committed, only aggregate results, reported separately.
+- HadeethEnc version check runs daily and opens an issue when a new version appears.
+- Bot username `@CheckHadithBot`; README, landing page and bot description marked beta.
+- Deploy and Pages run only from `main` (deploy also from `v*` tags).
+
 First version: a Telegram bot that checks forwarded hadiths in Arabic, Turkish and
 English against trusted collections. Retrieval only: no language model writes any part
 of an answer.
@@ -17,7 +42,7 @@ of an answer.
   with and without diacritics, Turkish and English editions, per-hadith gradings with
   grader names (41 files, SHA-256 verified).
 - HadeethEnc.com (Arabic v1.8.0, Turkish v1.71.0, English v1.25.0), unmodified, credited
-  with its version; weekly check for newer versions.
+  with its version; daily check for newer versions.
 - 40,094 hadiths, 146,849 texts, 75,776 gradings; identical texts across collections are
   linked into clusters.
 
