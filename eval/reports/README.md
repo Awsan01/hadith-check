@@ -128,3 +128,28 @@ PostgreSQL 16 with pgvector 0.8.7 (production pins 0.8.1).
     aside 41 of 240 images, 31 of the 60 bad readings and 10 of the 180 good ones (2 of
     which would have been a correct FOUND). On the images that were searched, FOUND
     precision is 1.000 and Recall@5 0.942; no not-in-corpus image got FOUND.
+13. **Two-way not-in-corpus negatives** (owner's decision after entry 10; the plan below
+    was fixed before any new result). The negatives of entries 10 to 12 were chosen with a
+    one-way check, so many were in the corpus under another number. Now a source text is a
+    negative only if no searchable text contains it **and** none covers at least half of
+    it (`evaluation/isolation.py`), on dev and test alike, and the gate counts held-out and
+    leave-gold-out texts together. Set aside: 28 held-out items on dev, 45 on test;
+    leave-gold-out sources passing: 271 of 1,440 (one-way rule: 381).
+    - Step 1, `2026-12-21-two-way-negatives.md` (dev cap 0.5% as before): none of the 167
+      dev negatives gets FOUND at any cut-off, so the cap no longer binds; the FOUND
+      cut-off follows the precision target (0.905) and the near-identical rule picks 0.82.
+      Test: **7 of 321 not-in-corpus texts get FOUND (2.2%; held-out 3 of 135,
+      leave-gold-out 4 of 186), the gate fails.** FOUND precision 0.995 (strict 0.974),
+      coverage 0.743.
+    - Step 2, `2026-12-21-two-way-negatives-cap0.md` (pre-registered: no FOUND on dev
+      negatives): identical, because step 1 already had none; the gate fails.
+    - Neither calibration is installed: `thresholds.json` keeps entry 10's stricter
+      decision (FOUND cut-off 0.928, near-identical 0.94).
+
+    What the remaining FOUND answers are (read after the result; nothing was tuned on
+    it): 4 of the 7 are long messages that contain a much shorter text of the corpus (a
+    4-word saying in a 37-word message, 14 words in 136, 77 in 381, 90 in 221), the
+    pattern of a real saying wrapped in a different text. The decision has no feature for
+    how much of the message the match explains. The other 3 are close variants under
+    another number that the two-way rule does not flag. Dev has too few hard negatives
+    to see a 1% rate (0 of 167 against 7 of 321 on test). The next step is the owner's.

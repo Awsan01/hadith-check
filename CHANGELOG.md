@@ -17,7 +17,10 @@ All notable changes to this project. The format follows
   FOUND. The decision is calibrated with leave-gold-out negatives (dev queries searched
   without their source) as well as the held-out hadiths. On the test set FOUND precision is
   0.995 and coverage 0.66 (0.79 before); FOUND on not-in-corpus texts fell from 10% to
-  2.2%, still above the 1% gate (`eval/reports/2026-12-21.md`).
+  2.2%, still above the 1% gate (`eval/reports/2026-12-21.md`). Not-in-corpus negatives
+  are now chosen with a two-way check (no searchable text contains or covers the source)
+  and the gate counts held-out and leave-gold-out texts together: 7 of 321 (2.2%), still
+  above the gate (`eval/reports/2026-12-21-two-way-negatives.md`).
 - Every check is answered in one Telegram message. HadeethEnc texts are shown whole or
   replaced by a link to the entry, never cut; hadith-api's Turkish and English editions
   are shown first, HadeethEnc's translation when it is the only one (credited, with its
