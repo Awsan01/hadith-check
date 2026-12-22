@@ -35,6 +35,7 @@ __all__ = [
     "Thresholds",
     "best_wording",
     "decide",
+    "explained_share",
     "features",
     "grouped",
     "margin",
@@ -52,6 +53,7 @@ FEATURES = (
     "lexical_ties",
     "rrf_margin",
     "similar",
+    "explained",
 )
 
 
@@ -74,6 +76,10 @@ class Candidate:
     # Word-sequence similarity of this candidate's Arabic matn to the top candidate's
     # (core.wording); 0 for the top candidate itself and beyond the first few.
     similar_to_top: float = 0.0
+    # Top candidate only: share of the message's words found in this hadith's own texts
+    # (``explained_share``). Low when a long message only contains a short hadith, the
+    # pattern of a real saying wrapped in a different text. 0 until measured.
+    explained: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +173,16 @@ def features(candidates: list[Candidate], similar_min: float | None = None) -> d
         "lexical_ties": math.log1p(ties),
         "rrf_margin": 100.0 * _gap(candidates, "rrf", group),
         "similar": math.log1p(similar),
+        "explained": top.explained,
     }
+
+
+def explained_share(message_words: list[str], hadith_words: set[str]) -> float:
+    """Share of the (normalized) message words that occur in the hadith's own texts
+    (any of its texts: full Arabic text with its chain, and its published translations)."""
+    if not message_words:
+        return 0.0
+    return sum(1 for w in message_words if w in hadith_words) / len(message_words)
 
 
 def probability(feats: dict[str, float], model: dict[str, float]) -> float:

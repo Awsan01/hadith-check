@@ -26,7 +26,15 @@ from hadith_check.core.isnad import split_isnad_matn
 from hadith_check.evaluation.datasets import EvalItem, MatchType
 from hadith_check.evaluation.noise import drop_words, strip_diacritics, swap_words, truncate, typos
 
-__all__ = ["Corpus", "GenConfig", "Hadith", "generate", "load_corpus", "split_of"]
+__all__ = [
+    "Corpus",
+    "GenConfig",
+    "Hadith",
+    "dev_extra_negatives",
+    "generate",
+    "load_corpus",
+    "split_of",
+]
 
 MIN_WORDS = 6
 
@@ -246,3 +254,60 @@ def generate(
                 made += 1
         out[split] = b.items
     return out, heldout_keys
+
+
+EXTRA_NEG_LANGS = ("ar", "ar", "ar", "ar", "ar", "tr", "tr", "en", "en")  # as not_in_corpus
+
+
+def dev_extra_negatives(
+    engine: Engine,
+    corpus: Corpus,
+    used_clusters: set[int],
+    heldout_clusters: set[int],
+    target: int = 350,
+    seed: int = 20261222,
+    batch: int = 200,
+) -> list[EvalItem]:
+    """More not-in-corpus negatives for calibration (dev only): hadiths of the dev split
+    that no dev or test item uses, whose text no other searchable text contains or covers
+    (``evaluation.isolation``). Each query is built like a not_in_corpus item (a 60-100%
+    truncation of the Arabic matn or of a published translation) and is searched with its
+    own source removed. Languages follow the not_in_corpus mix (5 ar : 2 tr : 2 en)."""
+    from hadith_check.evaluation.isolation import check_keys
+
+    cfg = GenConfig()
+    rng = random.Random(seed)
+    seen: set[int] = set()
+    pool: list[Hadith] = []
+    for h in corpus.hadiths:
+        if split_of(h.cluster_rep, cfg) != "dev" or h.cluster_id in used_clusters:
+            continue
+        if h.cluster_id in seen:
+            continue
+        seen.add(h.cluster_id)
+        pool.append(h)
+    rng.shuffle(pool)
+    out: list[EvalItem] = []
+    for start in range(0, len(pool), batch):
+        part = pool[start : start + batch]
+        verdicts = check_keys(engine, [h.key for h in part], heldout_clusters)
+        for h in part:
+            if not verdicts[h.key].isolated:
+                continue
+            lang = EXTRA_NEG_LANGS[len(out) % len(EXTRA_NEG_LANGS)]
+            src = h.matn_ar if lang == "ar" else h.translations.get(lang, "")
+            if len(src.split()) < MIN_WORDS:
+                lang, src = "ar", h.matn_ar
+            out.append(
+                EvalItem(
+                    id=f"devx-{len(out):04d}",
+                    lang=lang,
+                    match_type=MatchType.LEAVE_OUT,
+                    input_text=truncate(src, rng, 0.6, 1.0),
+                    notes=f"dev-split hadith {h.key} searched without it; truncate(0.6-1.0)",
+                )
+            )
+            if len(out) >= target:
+                return out
+        print(f"[extra negatives] {len(out)} from {start + len(part)} candidates", flush=True)
+    return out

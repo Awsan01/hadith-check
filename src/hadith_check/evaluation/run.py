@@ -40,7 +40,12 @@ from hadith_check.evaluation.calibrate import (
     calibrate_model,
 )
 from hadith_check.evaluation.datasets import EvalItem, MatchType, read_jsonl, write_jsonl
-from hadith_check.evaluation.generate import GenConfig, generate, load_corpus
+from hadith_check.evaluation.generate import (
+    GenConfig,
+    dev_extra_negatives,
+    generate,
+    load_corpus,
+)
 from hadith_check.evaluation.isolation import Verdict, check_keys
 from hadith_check.evaluation.metrics import (
     ItemOutcome,
@@ -82,6 +87,27 @@ STRICT_PRECISION_MIN = 0.96  # the best-matching wording shown is itself the sou
 SIMILAR_GRID = (0.98, 0.96, 0.94, 0.92, 0.90, 0.88, 0.86, 0.84, 0.82, 0.80)
 COVERAGE_SLACK = 0.01
 _HELDOUT_RE = re.compile(r"held-out hadith (\S+);")
+_EXTRA_RE = re.compile(r"dev-split hadith (\S+) searched without it")
+EXTRA_NEGATIVES = DATASETS / "dev_extra_negatives.jsonl"
+# Fold splits whose results are averaged when choosing the near-identical cut-off.
+TAU_SEEDS = (7, 11, 13, 17, 19)
+
+
+def extra_source(item: EvalItem) -> str | None:
+    """The dev-split hadith an extra dev negative was made from (in its notes)."""
+    m = _EXTRA_RE.search(item.notes)
+    return m.group(1) if m else None
+
+
+def mark_explained(retriever: HybridRetriever, searched: list[Searched]) -> None:
+    """Measure ``Candidate.explained`` for the top candidate of each segment (cached
+    searches from before the feature existed do not have it)."""
+    for s in searched:
+        for seg, cands in s.segments:
+            for c in cands:
+                c.explained = 0.0
+            if cands:
+                retriever.explain(seg, cands[0])
 
 
 def heldout_source(item: EvalItem) -> str | None:
@@ -333,21 +359,40 @@ def calibrate_q9(
     rows: list[dict[str, object]] = []
     fits: dict[float | None, tuple[Thresholds, dict[str, float]]] = {}
     for tau in (None, *SIMILAR_GRID):
-        th, cal = calibrate_model(
-            _labeled(dev, gold_map, tau),
-            target=TARGET_PRECISION,
-            neg_found_max=neg_found_max,
-            similar_min=tau,
-        )
+        labeled = _labeled(dev, gold_map, tau)
+        runs = [
+            calibrate_model(
+                labeled,
+                target=TARGET_PRECISION,
+                neg_found_max=neg_found_max,
+                similar_min=tau,
+                seed=seed,
+            )
+            for seed in TAU_SEEDS
+        ]
+        th, cal = runs[0]  # the installed fit (seed 7, as before)
+        # Out-of-fold results depend on the random folds: average them over several
+        # fold splits so that the cut-off choice does not follow the noise of one split.
+        mean = {
+            k: float(np.mean([c[k] for _, c in runs]))
+            for k in ("dev_found_correct", "dev_found_precision", "dev_found_precision_strict")
+        }
+        worst_neg = max(c["dev_negative_found_rate"] for _, c in runs)
+        cal = {
+            **cal,
+            **{f"{k}_mean": v for k, v in mean.items()},
+            "dev_negative_found_rate_max": worst_neg,
+        }
         feasible = (
-            cal["dev_found_correct"] > 0
-            and cal["dev_found_precision_strict"] >= STRICT_PRECISION_MIN
-            and cal["dev_negative_found_rate"] <= neg_found_max
+            mean["dev_found_correct"] > 0
+            and mean["dev_found_precision_strict"] >= STRICT_PRECISION_MIN
+            and worst_neg <= neg_found_max
         )
         fits[tau] = (th, cal)
         rows.append({"similar_min": tau, "feasible": feasible, **cal})
         print(
-            f"[calibrate] similar_min={tau}: correct FOUND {cal['dev_found_correct']:.0f}, "
+            f"[calibrate] similar_min={tau}: mean correct FOUND "
+            f"{cal['dev_found_correct_mean']:.1f}, installed fit {cal['dev_found_correct']:.0f}, "
             f"precision {cal['dev_found_precision']:.3f} "
             f"(strict {cal['dev_found_precision_strict']:.3f}), "
             f"not-in-corpus FOUND {cal['dev_negative_found_rate']:.3f}, feasible={feasible}",
@@ -357,11 +402,11 @@ def calibrate_q9(
     if not ok:
         th, cal = fits[None]
         return th, {**cal, "similar_adopted": 0.0}, rows
-    best_n = max(float(r["dev_found_correct"]) for r in ok)  # type: ignore[arg-type]
+    best_n = max(float(r["dev_found_correct_mean"]) for r in ok)  # type: ignore[arg-type]
     chosen = next(
         r
         for r in ok  # strictest first
-        if float(r["dev_found_correct"]) >= best_n - COVERAGE_SLACK * n_pos  # type: ignore[arg-type]
+        if float(r["dev_found_correct_mean"]) >= best_n - COVERAGE_SLACK * n_pos  # type: ignore[arg-type]
     )
     th, cal = fits[chosen["similar_min"]]  # type: ignore[index]
     return th, {**cal, "similar_adopted": 1.0, "dev_positive_segments": float(n_pos)}, rows
@@ -411,6 +456,17 @@ def _table(rows: dict[str, dict[str, float | int | None]], first: str) -> str:
     sep = "|---" * (len(_COLS) + 1) + "|"
     body = [f"| {k} | " + " | ".join(_fmt(r.get(c)) for c in _COLS) + " |" for k, r in rows.items()]
     return "\n".join([head, sep, *body])
+
+
+def cmd_generate_dev_negatives(engine: Engine) -> None:
+    """Write eval/datasets/dev_extra_negatives.jsonl (calibration negatives, dev only)."""
+    heldout_keys = set(json.loads((DATASETS / "heldout_keys.json").read_text()))
+    heldout = set(_clusters_of(engine, heldout_keys).values())
+    items = _load_split("dev") + _load_split("test")
+    used = set(_clusters_of(engine, {k for it in items for k in it.gold_hadith_ids}).values())
+    extra = dev_extra_negatives(engine, load_corpus(engine), used, heldout)
+    n = write_jsonl(EXTRA_NEGATIVES, extra)
+    print(f"wrote {n} items to {EXTRA_NEGATIVES.name}")
 
 
 def cmd_generate(engine: Engine) -> None:
@@ -479,9 +535,16 @@ def cmd_eval(
     dev_lo_s = _search_cached(
         retriever, f"{tag}-dev-leaveout", dev_lo, exclude, split_merged, dev_lo_x
     )
+    # Extra dev negatives (calibration only), each searched without its own source.
+    extra = read_jsonl(EXTRA_NEGATIVES) if EXTRA_NEGATIVES.exists() else []
+    extra_src = _clusters_of(engine, {k for it in extra if (k := extra_source(it))})
+    extra_x = {it.id: extra_src[k] for it in extra if (k := extra_source(it)) in extra_src}
+    dev_x_s = _search_cached(retriever, f"{tag}-dev-extra", extra, exclude, split_merged, extra_x)
+    for part in (dev_s, dev_lo_s, dev_x_s):
+        mark_explained(retriever, part)
     grid: list[dict[str, object]] = []
     if rule == "model":
-        th, cal, grid = calibrate_q9(dev_s + dev_lo_s, gold_map, neg_found_max)
+        th, cal, grid = calibrate_q9(dev_s + dev_lo_s + dev_x_s, gold_map, neg_found_max)
     else:
         feats = [
             f
@@ -508,6 +571,8 @@ def cmd_eval(
     test_lo_s = _search_cached(
         retriever, f"{tag}-test-leaveout", test_lo, exclude, split_merged, test_lo_x
     )
+    for part in (test_s, test_lo_s):
+        mark_explained(retriever, part)
     test_gold = {k for it in test for k in it.gold_hadith_ids}
     outs = _outcomes(test_s, gold_map, th, _equivalents(engine, test_gold))
     lo_outs = _outcomes(test_lo_s, gold_map, th)
@@ -598,6 +663,7 @@ def cmd_eval(
             "test": len(test),
             "heldout_hadiths": len(heldout_keys),
             "dev_leave_out": len(dev_lo),
+            "dev_extra_negatives": len(extra),
             "test_leave_out": len(test_lo),
             "dev_heldout_dropped": sum(1 for i in dropped if i not in {it.id for it in test}),
             "test_heldout_dropped": sum(1 for i in dropped if i in {it.id for it in test}),
@@ -769,10 +835,15 @@ def _render_q9(r: dict) -> str:  # type: ignore[type-arg]
         return ""
     th = r["thresholds"]
     chosen = th.get("similar_min")
+
+    def val(g: dict, k: str) -> float:  # type: ignore[type-arg]
+        return float(g.get(f"{k}_mean", g[k]))
+
     rows = "\n".join(
         f"| {'none' if g['similar_min'] is None else g['similar_min']} | "
-        f"{int(g['dev_found_correct'])} | {g['dev_found_precision']:.3f} | "
-        f"{g['dev_found_precision_strict']:.3f} | {g['dev_negative_found_rate']:.3f} | "
+        f"{val(g, 'dev_found_correct'):.1f} | {val(g, 'dev_found_precision'):.3f} | "
+        f"{val(g, 'dev_found_precision_strict'):.3f} | "
+        f"{g.get('dev_negative_found_rate_max', g['dev_negative_found_rate']):.3f} | "
         f"{'yes' if g['feasible'] else 'no'} | "
         f"{'**installed**' if g['similar_min'] == chosen and chosen is not None else ''} |"
         for g in grid
@@ -787,12 +858,13 @@ the others as "similar wording also in", never as "the same hadith". Different h
 are not grouped, so the decision stays CLOSEST when the top results differ.
 
 The cut-off was chosen on dev only. For each value the decision model and its cut-offs
-were refitted; a value is feasible when dev FOUND precision (Q9) >= 0.97, strict
-precision >= 0.96 and FOUND on <= 0.5% of dev not-in-corpus texts. The installed value
-is the strictest feasible one within 1% (of dev positive segments) of the most correct
-FOUND answers.
+were refitted with 5 different random fold splits and the results averaged; a value is
+feasible when the mean strict precision >= 0.96 and no split gives FOUND on more than
+0.5% of dev not-in-corpus texts (precision >= 0.97 holds by construction). The installed
+value is the strictest feasible one within 1% (of dev positive segments) of the most
+correct FOUND answers.
 
-| similar_min | dev correct FOUND | precision | strict | not-in-corpus FOUND | feasible | |
+| similar_min | correct FOUND (mean) | precision | strict | neg. FOUND (worst) | feasible | |
 |---|---|---|---|---|---|---|
 {rows}
 
@@ -1127,7 +1199,10 @@ Tesseract runs single-threaded.
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="hadith-check-eval")
-    p.add_argument("command", choices=["generate", "eval", "generate-ocr", "eval-ocr"])
+    p.add_argument(
+        "command",
+        choices=["generate", "eval", "generate-ocr", "eval-ocr", "generate-dev-negatives"],
+    )
     p.add_argument("--threads", type=int, default=EVAL_THREADS)
     p.add_argument("--split", action="store_true", help="separate pasted hadiths (M7)")
     p.add_argument("--rerank", action="store_true", help="use the bge-reranker-v2-m3")
@@ -1150,6 +1225,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "generate":
         cmd_generate(engine)
+    elif args.command == "generate-dev-negatives":
+        cmd_generate_dev_negatives(engine)
     elif args.command == "generate-ocr":
         cmd_generate_ocr(args.ocr_split)
     elif args.command == "eval-ocr":

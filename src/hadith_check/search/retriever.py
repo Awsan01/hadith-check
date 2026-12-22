@@ -13,7 +13,7 @@ import numpy as np
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import DBAPIError
 
-from hadith_check.core.decision import Candidate
+from hadith_check.core.decision import Candidate, explained_share
 from hadith_check.core.fusion import rrf
 from hadith_check.core.normalize import normalize
 from hadith_check.core.text import detect_lang, embedding_text, is_arabic
@@ -127,6 +127,14 @@ _MATN_SQL = text(
 )
 SIMILAR_TOP = 10  # candidates compared with the top one for near-identical wording
 
+# Every word of a cluster's texts (full text, chain included, and translations).
+_FULL_VOCAB_SQL = text(
+    """
+    SELECT t.search_text FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
+    WHERE h.cluster_id = :cid
+    """
+)
+
 _VOCAB_SQL = text(
     """
     SELECT t.matn_search FROM hadith_texts t JOIN hadiths h ON h.id = t.hadith_id
@@ -190,6 +198,14 @@ class HybridRetriever:
         top = matn.get(head[0].cluster_id, "")
         for c in head[1:]:
             c.similar_to_top = wording_similarity(top, matn.get(c.cluster_id, ""))
+
+    def explain(self, message: str, candidate: Candidate) -> None:
+        """Set ``candidate.explained``: the share of the message's words found in the
+        candidate's own texts (``core.decision.explained_share``)."""
+        with self.engine.connect() as conn:
+            rows = conn.execute(_FULL_VOCAB_SQL, {"cid": candidate.cluster_id}).scalars()
+            words = {w for t in rows for w in str(t).split()}
+        candidate.explained = explained_share(normalize(message).split(), words)
 
     def vocabulary(self, cluster_id: int) -> set[str]:
         """Normalized words of every indexed text of a cluster (all languages)."""
@@ -295,6 +311,8 @@ class HybridRetriever:
             timings["rerank"] = (time.perf_counter() - t) * 1000
         t = time.perf_counter()
         self.mark_similar(candidates)
+        if candidates:
+            self.explain(query, candidates[0])
         timings["similar"] = (time.perf_counter() - t) * 1000
         timings["total"] = (time.perf_counter() - t0) * 1000
         return SearchResult(candidates, timings)

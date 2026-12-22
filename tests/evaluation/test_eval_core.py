@@ -211,3 +211,19 @@ def test_leave_out_items_use_only_isolated_single_sources() -> None:
     assert out[0].gold_hadith_ids == []
     assert out[0].input_text == "نص أول"
     assert extra == {"d1-lo": 11}
+
+
+def test_committed_extra_dev_negatives_are_valid() -> None:
+    from hadith_check.evaluation.run import EXTRA_NEGATIVES, extra_source
+
+    items = read_jsonl(EXTRA_NEGATIVES)
+    assert len(items) >= 300
+    assert len({it.id for it in items}) == len(items)
+    for it in items:
+        assert it.match_type is MatchType.LEAVE_OUT
+        assert it.is_negative
+        assert not it.gold_hadith_ids
+        assert it.input_text
+        src = extra_source(it)
+        assert src is not None
+        assert src.startswith("hadith-api:")  # never built from HadeethEnc texts

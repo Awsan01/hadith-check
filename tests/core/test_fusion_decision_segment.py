@@ -237,3 +237,24 @@ def test_thresholds_reject_a_bad_similar_cut_off(tmp_path: Path, bad: object) ->
     p.write_text(json.dumps({"similar_min": bad}))
     with pytest.raises(ValueError, match="similar_min"):
         Thresholds.load(p)
+
+
+# --- share of the message explained by the match -------------------------------------
+
+
+def test_explained_share() -> None:
+    from hadith_check.core.decision import explained_share
+
+    hadith = {"انما", "الاعمال", "بالنيات", "وانما", "لكل", "امري", "ما", "نوي"}
+    assert explained_share(["انما", "الاعمال", "بالنيات"], hadith) == 1.0
+    wrapped = ["من", "نشر", "هذه", "الرسالة", "الي", "عشرة", "اشخاص", "انما", "الاعمال", "بالنيات"]
+    assert explained_share(wrapped, hadith) == pytest.approx(3 / 10)
+    assert explained_share([], hadith) == 0.0
+
+
+def test_explained_is_a_feature_of_the_top_candidate() -> None:
+    from hadith_check.core.decision import features
+
+    top = Candidate(1, [1], lexical=1.0, explained=0.25)
+    assert features([top, _c(2)])["explained"] == 0.25
+    assert Candidate(3, [3]).explained == 0.0  # unmeasured counts as nothing explained
