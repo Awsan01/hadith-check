@@ -1,0 +1,920 @@
+{
+  "date": "2026-12-22T00:37:20+00:00",
+  "commit": "e92e3a7",
+  "model": "BAAI/bge-m3@5617a9f6",
+  "corpus": {
+    "hadiths": 40094,
+    "texts": 146849,
+    "chunks": 128197
+  },
+  "datasets": {
+    "dev": 640,
+    "test": 1280,
+    "heldout_hadiths": 295,
+    "dev_leave_out": 85,
+    "dev_extra_negatives": 350,
+    "test_leave_out": 186,
+    "dev_heldout_dropped": 28,
+    "test_heldout_dropped": 45
+  },
+  "environment": {
+    "cpu": "x86_64",
+    "cpus_visible": 4,
+    "torch_threads": 2,
+    "python": "3.12.3"
+  },
+  "peak_rss_mb": 2345,
+  "thresholds": {
+    "found_lexical": 0.8,
+    "found_dense": 0.85,
+    "found_margin": 0.05,
+    "closest_dense": 0.7,
+    "closest_lexical": 0.5,
+    "max_closest": 3,
+    "model": {
+      "dense": 0.903034,
+      "sparse": 0.372505,
+      "lexical": 7.503682,
+      "dense_margin": 0.714613,
+      "sparse_margin": 1.147659,
+      "lexical_margin": 5.217412,
+      "agree": 2.275407,
+      "lexical_ties": -0.773966,
+      "rrf_margin": -0.244938,
+      "similar": 0.532347,
+      "explained": -0.712372,
+      "bias": -7.817907
+    },
+    "found_prob": 0.9438,
+    "closest_prob": 0.1233,
+    "similar_min": 0.9
+  },
+  "calibration": {
+    "dev_segments": 1215.0,
+    "dev_found_correct": 295.0,
+    "dev_found_precision": 0.9932659932659933,
+    "dev_found_precision_strict": 0.98989898989899,
+    "dev_negative_items": 517.0,
+    "dev_negative_found_rate": 0.0038684719535783366,
+    "target_precision": 0.97,
+    "negative_keep": 0.9,
+    "folds": 5.0,
+    "negative_found_max": 0.005,
+    "dev_found_correct_mean": 307.4,
+    "dev_found_precision_mean": 0.9935309858836023,
+    "dev_found_precision_strict_mean": 0.9877353724406053,
+    "dev_negative_found_rate_max": 0.0038684719535783366,
+    "similar_adopted": 1.0,
+    "dev_positive_segments": 621.0
+  },
+  "split_merged": false,
+  "reranker": false,
+  "decision_rule": "model",
+  "similar_grid": [
+    {
+      "similar_min": null,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 273.0,
+      "dev_found_precision": 0.9927272727272727,
+      "dev_found_precision_strict": 0.9927272727272727,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 286.6,
+      "dev_found_precision_mean": 0.9930633271714446,
+      "dev_found_precision_strict_mean": 0.9930633271714446,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.98,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 271.0,
+      "dev_found_precision": 0.9926739926739927,
+      "dev_found_precision_strict": 0.9926739926739927,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 285.0,
+      "dev_found_precision_mean": 0.993024826428233,
+      "dev_found_precision_strict_mean": 0.993024826428233,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.96,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 286.0,
+      "dev_found_precision": 0.9930555555555556,
+      "dev_found_precision_strict": 0.9895833333333334,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 288.8,
+      "dev_found_precision_mean": 0.9931153696890739,
+      "dev_found_precision_strict_mean": 0.9896730545336109,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.94,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 280.0,
+      "dev_found_precision": 0.9929078014184397,
+      "dev_found_precision_strict": 0.9929078014184397,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 285.0,
+      "dev_found_precision_mean": 0.9930297667640999,
+      "dev_found_precision_strict_mean": 0.9902538700043058,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.92,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 298.0,
+      "dev_found_precision": 0.9933333333333333,
+      "dev_found_precision_strict": 0.99,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 297.8,
+      "dev_found_precision_mean": 0.9933278399195066,
+      "dev_found_precision_strict_mean": 0.9906697259809552,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.9,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 295.0,
+      "dev_found_precision": 0.9932659932659933,
+      "dev_found_precision_strict": 0.98989898989899,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 307.4,
+      "dev_found_precision_mean": 0.9935309858836023,
+      "dev_found_precision_strict_mean": 0.9877353724406053,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.88,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 296.0,
+      "dev_found_precision": 0.9932885906040269,
+      "dev_found_precision_strict": 0.9899328859060402,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 307.6,
+      "dev_found_precision_mean": 0.9935356229539292,
+      "dev_found_precision_strict_mean": 0.989045373743312,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.86,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 293.0,
+      "dev_found_precision": 0.9932203389830508,
+      "dev_found_precision_strict": 0.9898305084745763,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 304.6,
+      "dev_found_precision_mean": 0.9934718330898364,
+      "dev_found_precision_strict_mean": 0.9889397647460804,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.84,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 296.0,
+      "dev_found_precision": 0.9932885906040269,
+      "dev_found_precision_strict": 0.9832214765100671,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 283.2,
+      "dev_found_precision_mean": 0.9929824724364131,
+      "dev_found_precision_strict_mean": 0.9852938039332291,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.82,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 304.0,
+      "dev_found_precision": 0.9934640522875817,
+      "dev_found_precision_strict": 0.9803921568627451,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 286.8,
+      "dev_found_precision_mean": 0.9930684094301588,
+      "dev_found_precision_strict_mean": 0.9834283679371865,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    },
+    {
+      "similar_min": 0.8,
+      "feasible": true,
+      "dev_segments": 1215.0,
+      "dev_found_correct": 114.0,
+      "dev_found_precision": 0.9827586206896551,
+      "dev_found_precision_strict": 0.9827586206896551,
+      "dev_negative_items": 517.0,
+      "dev_negative_found_rate": 0.0038684719535783366,
+      "target_precision": 0.97,
+      "negative_keep": 0.9,
+      "folds": 5.0,
+      "negative_found_max": 0.005,
+      "dev_found_correct_mean": 140.4,
+      "dev_found_precision_mean": 0.985700516867588,
+      "dev_found_precision_strict_mean": 0.9817734358221235,
+      "dev_negative_found_rate_max": 0.0038684719535783366
+    }
+  ],
+  "gates": {
+    "recall@5_ar_exact_partial": {
+      "value": 0.9525,
+      "threshold": 0.9,
+      "direction": ">=",
+      "pass": true
+    },
+    "found_precision": {
+      "value": 0.9984301412872841,
+      "threshold": 0.95,
+      "direction": ">=",
+      "pass": true
+    },
+    "latency_p95_text_ms": {
+      "value": 1549.93497680025,
+      "threshold": 3000.0,
+      "direction": "<=",
+      "pass": true
+    },
+    "not_in_corpus_found_rate": {
+      "value": 0.003115264797507788,
+      "threshold": 0.01,
+      "direction": "<=",
+      "pass": true
+    }
+  },
+  "not_in_corpus_safety": {
+    "not_in_corpus": {
+      "items": 135,
+      "found": 1,
+      "closest_only": 24,
+      "not_found": 110,
+      "found_rate": 0.007407407407407408,
+      "found_rate_upper95": 0.04076509074150523
+    },
+    "leave_out": {
+      "items": 186,
+      "found": 0,
+      "closest_only": 22,
+      "not_found": 164,
+      "found_rate": 0.0,
+      "found_rate_upper95": 0.02023581765008302
+    },
+    "combined": {
+      "items": 321,
+      "found": 1,
+      "closest_only": 46,
+      "not_found": 274,
+      "found_rate": 0.003115264797507788,
+      "found_rate_upper95": 0.017432800035192254
+    },
+    "dropped": {
+      "dev": 28,
+      "test": [
+        {
+          "item": "test-01061",
+          "source": "hadith-api:ibnmajah:1312",
+          "reason": "covered by",
+          "by": "hadith-api:ibnmajah:1313"
+        },
+        {
+          "item": "test-01070",
+          "source": "hadith-api:muslim:98",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:4744"
+        },
+        {
+          "item": "test-01074",
+          "source": "hadith-api:muslim:2445",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:5430"
+        },
+        {
+          "item": "test-01079",
+          "source": "hadith-api:muslim:2879",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:2880"
+        },
+        {
+          "item": "test-01094",
+          "source": "hadith-api:bukhari:5116",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:2621"
+        },
+        {
+          "item": "test-01096",
+          "source": "hadith-api:muslim:3642",
+          "reason": "covered by",
+          "by": "hadith-api:nasai:4641"
+        },
+        {
+          "item": "test-01099",
+          "source": "hadith-api:tirmidhi:3594",
+          "reason": "covered by",
+          "by": "hadith-api:ibnmajah:2417"
+        },
+        {
+          "item": "test-01104",
+          "source": "hadith-api:abudawud:1753",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:3184"
+        },
+        {
+          "item": "test-01112",
+          "source": "hadith-api:tirmidhi:3482",
+          "reason": "covered by",
+          "by": "hadith-api:nasai:5470"
+        },
+        {
+          "item": "test-01114",
+          "source": "hadith-api:abudawud:3255",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:4283"
+        },
+        {
+          "item": "test-01121",
+          "source": "hadith-api:bukhari:5935",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:5567"
+        },
+        {
+          "item": "test-01122",
+          "source": "hadith-api:ibnmajah:3259",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:468"
+        },
+        {
+          "item": "test-01126",
+          "source": "hadith-api:muslim:2528",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:138"
+        },
+        {
+          "item": "test-01127",
+          "source": "hadith-api:bukhari:6637",
+          "reason": "covered by",
+          "by": "hadith-api:bukhari:5221"
+        },
+        {
+          "item": "test-01129",
+          "source": "hadith-api:abudawud:482",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:138"
+        },
+        {
+          "item": "test-01132",
+          "source": "hadith-api:muslim:7082",
+          "reason": "covered by",
+          "by": "hadith-api:bukhari:6099"
+        },
+        {
+          "item": "test-01134",
+          "source": "hadith-api:ibnmajah:1952",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:5138"
+        },
+        {
+          "item": "test-01138",
+          "source": "hadith-api:abudawud:2180",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:3635"
+        },
+        {
+          "item": "test-01140",
+          "source": "hadith-api:muslim:2923",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:2924"
+        },
+        {
+          "item": "test-01142",
+          "source": "hadith-api:tirmidhi:3942",
+          "reason": "covered by",
+          "by": "hadith-api:ibnmajah:3044"
+        },
+        {
+          "item": "test-01148",
+          "source": "hadith-api:muslim:6727",
+          "reason": "covered by",
+          "by": "hadith-api:ibnmajah:3191"
+        },
+        {
+          "item": "test-01150",
+          "source": "hadith-api:ibnmajah:2248",
+          "reason": "covered by",
+          "by": "hadith-api:nasai:5258"
+        },
+        {
+          "item": "test-01156",
+          "source": "hadith-api:nasai:2810",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:2414"
+        },
+        {
+          "item": "test-01158",
+          "source": "hadith-api:muslim:6347",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:6346"
+        },
+        {
+          "item": "test-01160",
+          "source": "hadith-api:bukhari:5919",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:611"
+        },
+        {
+          "item": "test-01163",
+          "source": "hadith-api:muslim:4858",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:803"
+        },
+        {
+          "item": "test-01165",
+          "source": "hadith-api:muslim:621",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:1128"
+        },
+        {
+          "item": "test-01174",
+          "source": "hadith-api:bukhari:4943",
+          "reason": "covered by",
+          "by": "hadith-api:bukhari:5680"
+        },
+        {
+          "item": "test-01177",
+          "source": "hadith-api:bukhari:1714",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:1773"
+        },
+        {
+          "item": "test-01181",
+          "source": "hadith-api:bukhari:7258",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:3807"
+        },
+        {
+          "item": "test-01182",
+          "source": "hadith-api:muslim:799",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:1954"
+        },
+        {
+          "item": "test-01185",
+          "source": "hadith-api:muslim:6425",
+          "reason": "covered by",
+          "by": "hadith-api:bukhari:3807"
+        },
+        {
+          "item": "test-01187",
+          "source": "hadith-api:tirmidhi:1870",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:3699"
+        },
+        {
+          "item": "test-01194",
+          "source": "hadith-api:tirmidhi:461",
+          "reason": "covered by",
+          "by": "hadith-api:bukhari:995"
+        },
+        {
+          "item": "test-01195",
+          "source": "hadith-api:tirmidhi:1769",
+          "reason": "covered by",
+          "by": "hadith-api:ibnmajah:3620"
+        },
+        {
+          "item": "test-01197",
+          "source": "hadith-api:abudawud:377",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:2077"
+        },
+        {
+          "item": "test-01198",
+          "source": "hadith-api:muslim:1059",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:2414"
+        },
+        {
+          "item": "test-01200",
+          "source": "hadith-api:muslim:674",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:4026"
+        },
+        {
+          "item": "test-01203",
+          "source": "hadith-api:malik:939",
+          "reason": "covered by",
+          "by": "hadith-api:malik:822"
+        },
+        {
+          "item": "test-01215",
+          "source": "hadith-api:bukhari:770",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:1018"
+        },
+        {
+          "item": "test-01222",
+          "source": "hadith-api:nasai:629",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:503"
+        },
+        {
+          "item": "test-01228",
+          "source": "hadith-api:nasai:5317",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:4718"
+        },
+        {
+          "item": "test-01229",
+          "source": "hadith-api:ibnmajah:3411",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:138"
+        },
+        {
+          "item": "test-01231",
+          "source": "hadith-api:abudawud:2294",
+          "reason": "covered by",
+          "by": "hadith-api:abudawud:393"
+        },
+        {
+          "item": "test-01236",
+          "source": "hadith-api:muslim:870",
+          "reason": "covered by",
+          "by": "hadith-api:muslim:3999"
+        }
+      ],
+      "leave_out_sources_checked": 1440,
+      "leave_out_sources_isolated": 271
+    }
+  },
+  "test": {
+    "overall": {
+      "items": 1235,
+      "positives": 1060,
+      "negatives": 175,
+      "recall@1": 0.8075471698113208,
+      "recall@5": 0.940566037735849,
+      "recall@10": 0.9679245283018868,
+      "mrr": 0.867649459154731,
+      "found_segments": 637,
+      "found_precision": 0.9984301412872841,
+      "found_precision_strict": 0.9921507064364207,
+      "found_precision_lenient": 0.9984301412872841,
+      "found_with_similar": 61,
+      "recall@5_lenient": 0.9438679245283019,
+      "coverage": 0.5707547169811321,
+      "closest_rate": 0.330188679245283,
+      "closest_has_gold": 0.94,
+      "not_found_accuracy": 0.8571428571428571,
+      "negatives_found": 1,
+      "negatives_closest": 24,
+      "false_found_on_negatives": 0.005714285714285714,
+      "false_found_upper95": 0.03165414240870911,
+      "negatives_closest_rate": 0.13714285714285715,
+      "latency_p50_ms": 597.0040169995627,
+      "latency_p95_ms": 1549.93497680025
+    },
+    "match_type": {
+      "exact": {
+        "items": 160,
+        "positives": 160,
+        "negatives": 0,
+        "recall@1": 0.8625,
+        "recall@5": 0.9625,
+        "recall@10": 0.9875,
+        "mrr": 0.881530841503268,
+        "found_segments": 107,
+        "found_precision": 1.0,
+        "found_precision_strict": 1.0,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 17,
+        "recall@5_lenient": 0.9625,
+        "coverage": 0.66875,
+        "closest_rate": 0.26875,
+        "closest_has_gold": 0.8837209302325582,
+        "not_found_accuracy": null,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": null,
+        "false_found_upper95": null,
+        "negatives_closest_rate": null,
+        "latency_p50_ms": 638.7175754989585,
+        "latency_p95_ms": 1467.4862809004478
+      },
+      "merged": {
+        "items": 100,
+        "positives": 100,
+        "negatives": 0,
+        "recall@1": 0.54,
+        "recall@5": 0.76,
+        "recall@10": 0.81,
+        "mrr": 0.7915833333333333,
+        "found_segments": 54,
+        "found_precision": 1.0,
+        "found_precision_strict": 1.0,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 4,
+        "recall@5_lenient": 0.765,
+        "coverage": 0.41,
+        "closest_rate": 0.43,
+        "closest_has_gold": 0.9534883720930233,
+        "not_found_accuracy": null,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": null,
+        "false_found_upper95": null,
+        "negatives_closest_rate": null,
+        "latency_p50_ms": 962.724053501006,
+        "latency_p95_ms": 1843.6423565500263
+      },
+      "not_hadith": {
+        "items": 40,
+        "positives": 0,
+        "negatives": 40,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 0,
+        "found_precision": null,
+        "found_precision_strict": null,
+        "found_precision_lenient": null,
+        "found_with_similar": 0,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 1.0,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": 0.0,
+        "false_found_upper95": 0.08762453925039232,
+        "negatives_closest_rate": 0.0,
+        "latency_p50_ms": 339.7114955005236,
+        "latency_p95_ms": 428.1701982997219
+      },
+      "not_in_corpus": {
+        "items": 135,
+        "positives": 0,
+        "negatives": 135,
+        "recall@1": null,
+        "recall@5": null,
+        "recall@10": null,
+        "mrr": null,
+        "found_segments": 1,
+        "found_precision": 0.0,
+        "found_precision_strict": 0.0,
+        "found_precision_lenient": 0.0,
+        "found_with_similar": 0,
+        "recall@5_lenient": null,
+        "coverage": null,
+        "closest_rate": null,
+        "closest_has_gold": null,
+        "not_found_accuracy": 0.8148148148148148,
+        "negatives_found": 1,
+        "negatives_closest": 24,
+        "false_found_on_negatives": 0.007407407407407408,
+        "false_found_upper95": 0.04076509074150523,
+        "negatives_closest_rate": 0.17777777777777778,
+        "latency_p50_ms": 629.2382619994896,
+        "latency_p95_ms": 1495.0585452994344
+      },
+      "partial": {
+        "items": 240,
+        "positives": 240,
+        "negatives": 0,
+        "recall@1": 0.7875,
+        "recall@5": 0.9458333333333333,
+        "recall@10": 0.9833333333333333,
+        "mrr": 0.8533945105820105,
+        "found_segments": 130,
+        "found_precision": 1.0,
+        "found_precision_strict": 0.9846153846153847,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 8,
+        "recall@5_lenient": 0.95,
+        "coverage": 0.5375,
+        "closest_rate": 0.35833333333333334,
+        "closest_has_gold": 0.9302325581395349,
+        "not_found_accuracy": null,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": null,
+        "false_found_upper95": null,
+        "negatives_closest_rate": null,
+        "latency_p50_ms": 638.4032235000632,
+        "latency_p95_ms": 1491.4672352506384
+      },
+      "reworded": {
+        "items": 240,
+        "positives": 240,
+        "negatives": 0,
+        "recall@1": 0.7708333333333334,
+        "recall@5": 0.95,
+        "recall@10": 0.9791666666666666,
+        "mrr": 0.8445122354497355,
+        "found_segments": 65,
+        "found_precision": 1.0,
+        "found_precision_strict": 0.9692307692307692,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 5,
+        "recall@5_lenient": 0.9583333333333334,
+        "coverage": 0.26666666666666666,
+        "closest_rate": 0.5958333333333333,
+        "closest_has_gold": 0.965034965034965,
+        "not_found_accuracy": null,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": null,
+        "false_found_upper95": null,
+        "negatives_closest_rate": null,
+        "latency_p50_ms": 618.4110064996275,
+        "latency_p95_ms": 1274.8538824998832
+      },
+      "translated": {
+        "items": 320,
+        "positives": 320,
+        "negatives": 0,
+        "recall@1": 0.90625,
+        "recall@5": 0.975,
+        "recall@10": 0.9875,
+        "mrr": 0.9125235615079366,
+        "found_segments": 280,
+        "found_precision": 1.0,
+        "found_precision_strict": 1.0,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 27,
+        "recall@5_lenient": 0.975,
+        "coverage": 0.825,
+        "closest_rate": 0.109375,
+        "closest_has_gold": 0.9142857142857143,
+        "not_found_accuracy": null,
+        "negatives_found": 0,
+        "negatives_closest": 0,
+        "false_found_on_negatives": null,
+        "false_found_upper95": null,
+        "negatives_closest_rate": null,
+        "latency_p50_ms": 466.4958924995517,
+        "latency_p95_ms": 1502.8879617994794
+      }
+    },
+    "lang": {
+      "ar": {
+        "items": 829,
+        "positives": 740,
+        "negatives": 89,
+        "recall@1": 0.7648648648648648,
+        "recall@5": 0.9256756756756757,
+        "recall@10": 0.9594594594594594,
+        "mrr": 0.8482444419209125,
+        "found_segments": 357,
+        "found_precision": 0.9971988795518207,
+        "found_precision_strict": 0.9859943977591037,
+        "found_precision_lenient": 0.9971988795518207,
+        "found_with_similar": 34,
+        "recall@5_lenient": 0.9304054054054054,
+        "coverage": 0.4608108108108108,
+        "closest_rate": 0.42567567567567566,
+        "closest_has_gold": 0.9428571428571428,
+        "not_found_accuracy": 0.8876404494382022,
+        "negatives_found": 1,
+        "negatives_closest": 9,
+        "false_found_on_negatives": 0.011235955056179775,
+        "false_found_upper95": 0.06093393821990546,
+        "negatives_closest_rate": 0.10112359550561797,
+        "latency_p50_ms": 652.7860759997566,
+        "latency_p95_ms": 1579.6266379995354
+      },
+      "en": {
+        "items": 206,
+        "positives": 160,
+        "negatives": 46,
+        "recall@1": 0.89375,
+        "recall@5": 0.96875,
+        "recall@10": 0.9875,
+        "mrr": 0.9020262896825397,
+        "found_segments": 127,
+        "found_precision": 1.0,
+        "found_precision_strict": 1.0,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 16,
+        "recall@5_lenient": 0.96875,
+        "coverage": 0.7875,
+        "closest_rate": 0.14375,
+        "closest_has_gold": 0.9565217391304348,
+        "not_found_accuracy": 0.8478260869565217,
+        "negatives_found": 0,
+        "negatives_closest": 7,
+        "false_found_on_negatives": 0.0,
+        "false_found_upper95": 0.07707617732978073,
+        "negatives_closest_rate": 0.15217391304347827,
+        "latency_p50_ms": 423.61836500003847,
+        "latency_p95_ms": 1268.8460942490565
+      },
+      "tr": {
+        "items": 200,
+        "positives": 160,
+        "negatives": 40,
+        "recall@1": 0.91875,
+        "recall@5": 0.98125,
+        "recall@10": 0.9875,
+        "mrr": 0.9230208333333334,
+        "found_segments": 153,
+        "found_precision": 1.0,
+        "found_precision_strict": 1.0,
+        "found_precision_lenient": 1.0,
+        "found_with_similar": 11,
+        "recall@5_lenient": 0.98125,
+        "coverage": 0.8625,
+        "closest_rate": 0.075,
+        "closest_has_gold": 0.8333333333333334,
+        "not_found_accuracy": 0.8,
+        "negatives_found": 0,
+        "negatives_closest": 8,
+        "false_found_on_negatives": 0.0,
+        "false_found_upper95": 0.08762453925039232,
+        "negatives_closest_rate": 0.2,
+        "latency_p50_ms": 490.2177939993635,
+        "latency_p95_ms": 1565.1412097000493
+      }
+    }
+  },
+  "stage_latency_ms": {
+    "encode": {
+      "p50": 207.9304779999802,
+      "p95": 453.65622339995764
+    },
+    "dense": {
+      "p50": 13.020100999710849,
+      "p95": 16.39522040022712
+    },
+    "sparse": {
+      "p50": 40.931809999165125,
+      "p95": 51.86545519900392
+    },
+    "lexical": {
+      "p50": 253.6650849997386,
+      "p95": 713.6061760000304
+    },
+    "similar": {
+      "p50": 2.339884998946218,
+      "p95": 3.8621378000243567
+    },
+    "total": {
+      "p50": 546.6612720010744,
+      "p95": 1111.8197715994029
+    }
+  }
+}

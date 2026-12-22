@@ -76,10 +76,12 @@ language model) estimates the probability that the top candidate is the right ha
 Everything is calibrated on the dev set only (`evaluation/calibrate.py`,
 `evaluation/run.py`) and stored in `src/hadith_check/search/thresholds.json`: the model
 weights; `found_prob` for FOUND precision ≥ 0.97 (above the 0.95 gate) **and** FOUND on
-at most 0.5% of not-in-corpus texts (half the 1% safety gate; dev negatives include
-leave-gold-out queries, i.e. dev queries searched without their source); `closest_prob`;
-and `similar_min`, the strictest cut-off that keeps nearly all of the best feasible
-coverage. The test set is never used for calibration.
+at most 0.5% of not-in-corpus texts (half the 1% safety gate; the 517 dev negatives
+include leave-gold-out queries, i.e. texts searched without their source, chosen with
+the two-way check of `evaluation/isolation.py`); `closest_prob`; and `similar_min`, the
+strictest cut-off that keeps nearly all of the best feasible coverage, averaged over 5
+fold splits. One feature, `explained`, is the share of the message's words found in the
+top hadith's own texts. The test set is never used for calibration.
 
 ## Replies (`bot/format.py`)
 

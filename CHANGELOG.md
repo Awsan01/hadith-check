@@ -20,7 +20,9 @@ All notable changes to this project. The format follows
   2.2%, still above the 1% gate (`eval/reports/2026-12-21.md`). Not-in-corpus negatives
   are now chosen with a two-way check (no searchable text contains or covers the source)
   and the gate counts held-out and leave-gold-out texts together: 7 of 321 (2.2%), still
-  above the gate (`eval/reports/2026-12-21-two-way-negatives.md`).
+  above the gate (`eval/reports/2026-12-21-two-way-negatives.md`). Calibrated against 517
+  dev negatives, the decision now passes it: 1 of 321 (0.3%), FOUND precision 0.998, at
+  the cost of coverage (0.57; more answers are CLOSEST) (`eval/reports/2026-12-22-explained.md`).
 - Every check is answered in one Telegram message. HadeethEnc texts are shown whole or
   replaced by a link to the entry, never cut; hadith-api's Turkish and English editions
   are shown first, HadeethEnc's translation when it is the only one (credited, with its

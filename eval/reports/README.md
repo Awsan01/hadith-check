@@ -153,3 +153,32 @@ PostgreSQL 16 with pgvector 0.8.7 (production pins 0.8.1).
     how much of the message the match explains. The other 3 are close variants under
     another number that the two-way rule does not flag. Dev has too few hard negatives
     to see a 1% rate (0 of 167 against 7 of 321 on test). The next step is the owner's.
+
+## 2026-12-22
+
+14. **More dev negatives, a share-explained feature and a stable cut-off choice**,
+    `2026-12-22-explained.md` (owner's decision after entry 13; the plan was fixed before
+    any result and allowed one more test scoring, the test set's third look):
+    - 350 more calibration negatives (`eval/datasets/dev_extra_negatives.jsonl`): hadiths
+      of the dev split that no dev or test item uses and that pass the two-way check,
+      searched without their source, built like not_in_corpus items (5 ar : 2 tr : 2 en).
+      Dev now has 517 negative items, so the 0.5% cap can bind (it allows 2).
+    - A decision feature, `explained`: the share of the segment's words found in the top
+      hadith's own texts (full text with its chain, and translations).
+    - The near-identical cut-off is chosen on results averaged over 5 fold splits.
+
+    Result on test: all four gates pass. **Not-in-corpus FOUND 1 of 321 (0.3%; 95% upper
+    bound 1.7%)**; of the 47 that did not get NOT_FOUND, 1 FOUND and 46 CLOSEST. FOUND
+    precision 0.998 (strict 0.992), Recall@5 Arabic exact/partial 0.953, p95 1.5 s. The
+    cost is coverage: **0.571** (entry 10: 0.657), with 33% of positives answered CLOSEST.
+    Installed: FOUND cut-off 0.944, near-identical cut-off 0.90.
+
+    Reading it honestly: the gain comes mainly from the larger negative set, which makes
+    the cap bind and raises the FOUND cut-off. `explained` is strongly correlated with the
+    lexical score (r = 0.81 on dev), and its fitted weight is small and negative (-0.71
+    against +7.50 for lexical): it does not act as a separate guard against wrapped
+    sayings. It was kept because the plan fixed the model before the result; a dev-only
+    ablation is the next step, and any change to the model means a new test scoring.
+15. **OCR test set with the decision of entry 14**, `2026-12-22-ocr.md` (no tuning on
+    this set): image p95 2.7 s (gate 8 s, passes); FOUND precision 1.000; coverage 0.43
+    (entry 12: 0.50); the low-confidence rule set aside the same 41 images.

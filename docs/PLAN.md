@@ -76,7 +76,8 @@ Living checklist. Tick a step when its commit is on `main` with green CI.
       strict, dev-calibrated rule; listed as "similar wording also in", never "the same
       hadith"; CLOSEST kept when the top results are different hadiths
 - [x] Not-in-corpus safety gate: FOUND on at most 1% of not-in-corpus texts;
-      leave-gold-out negatives added to the dev calibration
+      leave-gold-out negatives added to the dev calibration; negatives chosen with a
+      two-way check; passes since 2026-12-22 (0.3%, coverage 0.57)
 - [x] One Telegram message per reply; HadeethEnc texts shown whole or linked (never
       cut), hadith-api's Turkish/English editions first, HadeethEnc's translation only
       when it is the only one (credited, versioned, linked to the entry)
