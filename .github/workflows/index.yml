@@ -55,7 +55,7 @@ jobs:
         run: |
           uv run python -m hadith_check.index.cli encode \
             --part ${{ matrix.part }} --parts "$PARTS" --threads 4 --out index-part
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: index-part-${{ matrix.part }}
           path: index-part/
